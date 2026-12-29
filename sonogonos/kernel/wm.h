@@ -43,6 +43,7 @@ struct window {
     int hot, down;                                   // ui_buttons가 쓰는 상태 (-1 = 없음)
     int cursor;                                      // 내용 영역에서의 커서 모양
     rect frame, before;                              // 화면에서의 위치, 최대화 전 위치
+    rect home;                                       // 화면이 작아져 줄이기 전 위치 (w가 0이면 없음)
     bool maximized, snapped, minimized, closing;
 };
 
@@ -58,7 +59,9 @@ enum {
 };
 enum { TITLE_BAR = 36, TASKBAR = 48 };
 
-void wm_run(void) __attribute__((noreturn));
+void wm_init(void);
+void wm_step(void);                                  // 입력 처리, 0.1초 신호, 다시 그리기
+void wm_screen_changed(void);                        // gfx_resize 뒤에 부름
 struct window *wm_open(const struct app *, const char *arg);
 bool wm_open_file(const char *name);                 // 종류에 맞는 앱으로 엶
 void wm_close(struct window *);                      // can_close를 묻지 않고 닫음
@@ -83,3 +86,4 @@ void ui_field(struct window *, const struct field *, rect, bool active);
 bool ui_field_event(struct field *, const struct event *);    // 처리했으면 true
 
 const char *ui_size(char *buf, int cap, u32 bytes);
+void ui_full_message(const char *title, const char *line1, const char *line2);   // 화면 전체를 덮는 안내

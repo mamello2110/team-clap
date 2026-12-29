@@ -10,8 +10,6 @@ enum { MAX_R = 24, SHADOW = 22, LINE_MAX = 4096 };
 
 int gfx_w, gfx_h;
 static u32 *back, *paper;
-static u8 *screen;
-static int pitch, bytes_pp;
 static rect clip;                                    // 화면 좌표
 static int ox, oy;
 
@@ -35,16 +33,8 @@ rect rect_or(rect a, rect b)
     return (rect){ x, y, imax(a.x + a.w, b.x + b.w) - x, imax(a.y + a.h, b.y + b.h) - y };
 }
 
-bool gfx_init(const struct bootinfo *bi)
+bool gfx_init(int w, int h)
 {
-    int w = bi->width, h = bi->height;
-    back = kmalloc(w * h * 4);
-    paper = kmalloc(w * h * 4);
-    if (!back || !paper) return false;
-    screen = (u8 *)bi->framebuffer;
-    pitch = bi->pitch;
-    bytes_pp = bi->bpp / 8;
-
     for (int r = 1; r <= MAX_R; r++)                 // 한 픽셀을 8x8로 나눠 원 안쪽 비율을 셈
         for (int y = 0; y < r; y++)
             for (int x = 0; x < r; x++) {
@@ -63,7 +53,17 @@ bool gfx_init(const struct bootinfo *bi)
     for (int f = 0; f < 4; f++)
         for (int i = 0; i < fonts[f].count; i++)
             if (fonts[f].glyphs[i].cp < 128) ascii_at[f][fonts[f].glyphs[i].cp] = i + 1;
+    return gfx_resize(w, h);
+}
 
+bool gfx_resize(int w, int h)
+{
+    u32 *b = kmalloc(w * h * 4), *p = kmalloc(w * h * 4);
+    if (!b || !p) { kfree(b); kfree(p); return false; }
+    kfree(back);
+    kfree(paper);
+    back = b;
+    paper = p;
     gfx_w = w;
     gfx_h = h;
     gfx_unclip();
@@ -373,9 +373,7 @@ void gfx_present(int x, int y, int w, int h)
             }
             src = line;
         }
-        u8 *dst = screen + j * pitch + r.x * bytes_pp;
-        if (bytes_pp == 4) memcpy(dst, src, r.w * 4);
-        else for (int i = 0; i < r.w; i++, dst += 3) dst[0] = src[i], dst[1] = src[i] >> 8, dst[2] = src[i] >> 16;
+        screen_put(r.x, j, src, r.w);
     }
 }
 

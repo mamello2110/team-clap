@@ -98,3 +98,16 @@ const char *ui_size(char *buf, int cap, u32 n)
     else fmt(buf, cap, "%d.%dKB", n / 1024, n % 1024 * 10 / 1024);
     return buf;
 }
+
+void ui_full_message(const char *title, const char *line1, const char *line2)
+{
+    gfx_unclip();
+    gfx_fill(0, 0, gfx_w, gfx_h, 0x111111);
+    int x = gfx_w / 8, y = gfx_h / 3;
+    gfx_fill(x, y, 56, 6, 0xFF5B2E);
+    gfx_text(x, y + 28, title, FONT_BOLD, 0xFFFFFF);
+    gfx_text(x, y + 60, line1, FONT_UI, 0xC9C9C4);
+    gfx_text(x, y + 84, line2, FONT_UI, 0xC9C9C4);
+    gfx_cursor(CURSOR_NONE);
+    gfx_present(0, 0, gfx_w, gfx_h);
+}

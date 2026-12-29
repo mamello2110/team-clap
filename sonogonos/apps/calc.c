@@ -1,6 +1,12 @@
 // 계산기
 #include "../kernel/wm.h"
 
+#ifdef __wasm__
+typedef double real;                                 // WebAssembly에는 80비트 실수가 없음
+#else
+typedef long double real;
+#endif
+
 enum { KEYS = 20, KW = 72, KH = 50, GAP = 6, SCREEN = 104 };
 static const char *const labels[KEYS] = {
     "C", "←", "%", "÷",
@@ -37,10 +43,10 @@ static void number_text(double v, char *out)         // 유효 숫자 12자리
     int n = 0, e = 0;
     if (v < 0) s[n++] = '-', v = -v;
     if (v == 0) { strcopy(out, "0", 40); return; }
-    long double m = v;
+    real m = v;
     while (m >= 10) m /= 10, e++;
     while (m < 1) m *= 10, e--;
-    u64 r = (long long)(m * 1e11L + 0.5L);
+    u64 r = (long long)(m * (real)1e11 + (real)0.5);
     if (r >= 1000000000000ull) r = udiv64(r, 10, NULL), e++;
     for (int i = 11; i >= 0; i--) {
         u32 d;
@@ -69,7 +75,7 @@ static void number_text(double v, char *out)         // 유효 숫자 12자리
 
 static double parse(const char *s)
 {
-    long double v = 0, scale = 1;
+    real v = 0, scale = 1;
     bool neg = *s == '-', dot = false;
     for (s += neg; *s; s++) {
         if (*s == '.') { dot = true; continue; }

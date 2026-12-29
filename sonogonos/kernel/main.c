@@ -1,4 +1,4 @@
-// 커널의 시작: 장치를 준비하고 바탕화면을 띄웁니다.
+// OS의 시작: 바탕화면을 띄우고, 하드웨어(pc/ 또는 web/)가 os_step을 계속 부릅니다.
 #include "fs.h"
 #include "wm.h"
 
@@ -8,16 +8,16 @@ const struct app *const app_list[] = {
 };
 const int app_count = COUNT(app_list);
 
-void kmain(const struct bootinfo *bi)
+bool os_start(int width, int height)
 {
-    cpu_init();
-    mem_init(bi);
-    if (!gfx_init(bi)) panic("화면 버퍼를 만들 메모리가 부족합니다", 0);
-    time_init();
-    input_init(gfx_w, gfx_h);
-    asm volatile("sti");
+    if (!gfx_init(width, height)) return false;
+    input_screen(width, height);
+    input_mouse(width / 2, height / 2, 0, 0);
     fs_init();
-    serial_write("SonogonOS ready\n");
+    wm_init();
     wm_open_file("환영합니다.txt");
-    wm_run();
+    serial_write("SonogonOS ready\n");
+    return true;
 }
+
+void os_step(void) { wm_step(); }

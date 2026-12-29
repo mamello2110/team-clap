@@ -26,6 +26,7 @@ static int cal_year, cal_mon;
 static struct datetime now;
 
 static rect task_rect(int id);
+static void set_popup(int p);
 
 // ---------------------------------------------------------------- 다시 그릴 영역
 
@@ -112,6 +113,7 @@ static void set_frame(struct window *w, rect f)
     damage_window(w);
     bool sized = f.w != w->frame.w || f.h != w->frame.h;
     w->frame = f;
+    w->home.w = 0;
     w->w = f.w - 2;
     w->h = f.h - TITLE_BAR - 1;
     damage_window(w);
@@ -216,6 +218,22 @@ static void toggle_max(struct window *w)
         w->maximized = w->snapped = false;
         set_frame(w, w->before);
     } else snap(w, (rect){ 0, 0, gfx_w, gfx_h - TASKBAR }, true);
+}
+
+void wm_screen_changed(void)
+{
+    int h = gfx_h - TASKBAR;
+    set_popup(POP_NONE);
+    for (int i = 0; i < nz; i++) {
+        struct window *w = z[i];
+        rect home = w->home.w ? w->home : w->frame;
+        rect f = { home.x, home.y, imin(home.w, gfx_w), imin(home.h, h) };
+        f.x = iclamp(f.x, 0, gfx_w - f.w);
+        f.y = iclamp(f.y, 0, h - f.h);
+        set_frame(w, w->maximized ? (rect){ 0, 0, gfx_w, h } : f);
+        if (!w->maximized && memcmp(&f, &home, sizeof f)) w->home = home;   // 다시 커지면 돌아가게
+    }
+    wm_theme_changed();
 }
 
 // ---------------------------------------------------------------- 바탕화면 아이콘: 0번 = 파일 앱, 나머지 = 저장된 파일
@@ -346,7 +364,8 @@ static rect task_rect(int id)
     int y = gfx_h - TASKBAR + 4, h = TASKBAR - 8;
     if (id == TASK_CLOCK) return (rect){ gfx_w - 118, y, 112, h };
     if (id == TASK_IME) return (rect){ gfx_w - 158, y, 36, h };
-    int left = theme.taskbar_left ? 6 : (gfx_w - (app_count + 1) * 48) / 2;
+    int wide = (app_count + 1) * 48;
+    int left = theme.taskbar_left ? 6 : imax(6, imin((gfx_w - wide) / 2, gfx_w - 166 - wide));   // 시계와 겹치지 않게
     return (rect){ left + id * 48 + 2, y, 44, h };
 }
 
@@ -803,30 +822,31 @@ static void tick(void)
     }
 }
 
-void wm_run(void)
+void wm_init(void)
 {
     time_now(&now);
     random_seed(now.sec * 60 + now.min + ticks_ms);
     wm_theme_changed();
     gfx_cursor_move(mouse_x, mouse_y);
     gfx_cursor(CURSOR_ARROW);
-    for (;;) {
-        struct input in;
-        while (input_next(&in)) {
-            if (in.type == IN_MOVE) mouse_move(&in);
-            else if (in.type == IN_DOWN) mouse_down(&in);
-            else if (in.type == IN_UP) mouse_up(&in);
-            else if (in.type == IN_WHEEL && hover) send(hover, at_client(hover, EV_WHEEL, &in));
-            else if (in.type == IN_KEY) key(&in);
-            reap();
-            if (in.type == IN_UP || in.type == IN_DOWN) {   // 창이 바뀌었을 수 있으니 마우스 아래를 다시 확인
-                in.type = IN_MOVE;
-                mouse_move(&in);
-            }
-        }
-        tick();
+}
+
+void wm_step(void)
+{
+    struct input in;
+    while (input_next(&in)) {
+        if (in.type == IN_MOVE) mouse_move(&in);
+        else if (in.type == IN_DOWN) mouse_down(&in);
+        else if (in.type == IN_UP) mouse_up(&in);
+        else if (in.type == IN_WHEEL && hover) send(hover, at_client(hover, EV_WHEEL, &in));
+        else if (in.type == IN_KEY) key(&in);
         reap();
-        render();
-        cpu_wait();
+        if (in.type == IN_UP || in.type == IN_DOWN) {   // 창이 바뀌었을 수 있으니 마우스 아래를 다시 확인
+            in.type = IN_MOVE;
+            mouse_move(&in);
+        }
     }
+    tick();
+    reap();
+    render();
 }

@@ -176,7 +176,7 @@ static void c_sys(struct window *w, char *arg)
 
 static void c_reboot(struct window *w, char *arg) { sys_reboot(); }
 static void c_shutdown(struct window *w, char *arg) { sys_shutdown(); }
-static void c_crash(struct window *w, char *arg) { asm volatile("ud2"); }
+static void c_crash(struct window *w, char *arg) { __builtin_trap(); }
 
 const struct command commands[] = {
     { "help", "", "명령 목록", c_help },

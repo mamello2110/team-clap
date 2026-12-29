@@ -17,7 +17,12 @@
 
     qemu-system-i386 -m 128 -rtc base=localtime -cdrom sonogonos.iso
 
-실제 PC에서는 시험하지 않았습니다. UEFI만 지원하는 PC나 USB 키보드/마우스는 지원하지 않습니다.
+**웹 브라우저**
+
+`make web`으로 만든 `build/web/`을 웹 서버에 올리면 휴대폰에서도 열립니다. 부팅 과정만 빼고 같은 커널과 앱을
+브라우저용(WebAssembly)으로 컴파일한 버전입니다.
+
+QEMU에서만 시험했습니다. VirtualBox와 실제 PC에서는 아직 시험하지 않았습니다. UEFI만 지원하는 PC나 USB 키보드/마우스는 지원하지 않습니다.
 
 ## 들어 있는 것
 
@@ -38,16 +43,18 @@
     make          # build/sonogonos.img, build/sonogonos.iso
     make run      # QEMU로 실행
     make test     # QEMU로 부팅해 자동 점검 (Python, Pillow 필요)
+    make web      # build/web에 브라우저 버전 (clang, lld 필요)
 
 ## 구조
 
 | 위치 | 하는 일 |
 |---|---|
 | `boot/boot.asm` | BIOS가 처음 읽는 코드. 커널을 메모리에 올리고 그래픽 모드를 켬 |
-| `kernel/cpu.c` | 인터럽트, 타이머, 전원, 오류 화면 |
-| `kernel/input.c`, `ime.c` | 키보드, 마우스, 한글 조합 |
+| `pc/` | PC 하드웨어: 인터럽트, 타이머, 전원, PS/2 키보드와 마우스, 시계 |
+| `web/` | 브라우저가 `pc/`를 대신하는 부분과 웹 페이지 |
+| `kernel/input.c`, `ime.c` | 키와 마우스 신호 해석, 한글 조합 |
 | `kernel/gfx.c`, `wm.c`, `ui.c` | 그리기, 창과 작업표시줄, 단추와 입력칸 |
-| `kernel/fs.c`, `mem.c`, `time.c` | 메모리 파일 저장소, 메모리 관리, 시계 |
+| `kernel/fs.c`, `mem.c`, `time.c` | 메모리 파일 저장소, 메모리 관리, 달력 계산 |
 | `apps/` | 앱. 새 앱은 `struct app` 하나를 만들고 `kernel/main.c`의 목록에 추가 |
 | `assets/` | 아이콘(SVG)과 변환된 비트맵. `tools/gen_assets.py`로 다시 만듦 |
 

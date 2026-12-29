@@ -1,20 +1,15 @@
 #include "base.h"
 
+#ifdef __wasm__
+void *memcpy(void *dst, const void *src, size_t n) { return __builtin_memcpy(dst, src, n); }   // 명령어 하나로 바뀜
+void *memset(void *dst, int c, size_t n) { return __builtin_memset(dst, c, n); }
+#else
 void *memcpy(void *dst, const void *src, size_t n)
 {
     void *d = dst;
     size_t words = n >> 2, rest = n & 3;
     asm volatile("rep movsl" : "+D"(d), "+S"(src), "+c"(words) : : "memory");
     asm volatile("rep movsb" : "+D"(d), "+S"(src), "+c"(rest) : : "memory");
-    return dst;
-}
-
-void *memmove(void *dst, const void *src, size_t n)
-{
-    u8 *d = dst;
-    const u8 *s = src;
-    if (d <= s || d >= s + n) return memcpy(dst, src, n);
-    while (n--) d[n] = s[n];
     return dst;
 }
 
@@ -25,6 +20,16 @@ void *memset(void *dst, int c, size_t n)
     u32 v = (u8)c * 0x01010101u;
     asm volatile("rep stosl" : "+D"(d), "+c"(words) : "a"(v) : "memory");
     asm volatile("rep stosb" : "+D"(d), "+c"(rest) : "a"(v) : "memory");
+    return dst;
+}
+#endif
+
+void *memmove(void *dst, const void *src, size_t n)
+{
+    u8 *d = dst;
+    const u8 *s = src;
+    if (d <= s || d >= s + n) return memcpy(dst, src, n);
+    while (n--) d[n] = s[n];
     return dst;
 }
 
@@ -198,8 +203,13 @@ u32 random(void)
 
 u64 udiv64(u64 v, u32 by, u32 *rem)
 {
+#ifdef __wasm__
+    if (rem) *rem = v % by;
+    return v / by;
+#else
     u32 hi = v >> 32, lo = v, qhi = hi / by, r = hi % by, qlo;
     asm("divl %4" : "=a"(qlo), "=d"(r) : "a"(lo), "d"(r), "r"(by));
     if (rem) *rem = r;
     return (u64)qhi << 32 | qlo;
+#endif
 }

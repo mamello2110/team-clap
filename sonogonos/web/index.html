@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SonogonOS</title>
+<meta name="claude:search" content="직접 만든 운영체제 SonogonOS를 브라우저에서 켜 보는 페이지. 창, 작업표시줄, 시작 메뉴와 메모장, 터미널, 계산기, 그림판, 지뢰찾기를 마우스나 터치로 쓸 수 있고 한글도 입력된다. 검은 배경에 주황색 원이 있는 바탕화면. 웹 데스크톱, OS 체험, 가상 컴퓨터.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<!-- 글꼴: Pretendard, JetBrains Mono (SIL Open Font License 1.1) -->
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:#0b0b0b;color:#e4e4e0;color-scheme:dark;font:16px/1.5 Pretendard,system-ui,sans-serif;overflow:hidden}
+header{display:flex;align-items:center;gap:6px;padding:6px 10px}
+h1{margin:0 auto 0 4px;font-size:19px;line-height:1.2;color:#fff}
+button{font:inherit;font-size:15px;color:#fff;background:#262624;border:0;border-radius:8px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:hover{background:#363633}
+button:active{background:#4a4a46}
+button:focus-visible{outline:2px solid #ff5b2e;outline-offset:2px}
+button[aria-pressed=true]{background:#ff5b2e;color:#111}
+#screen{position:relative;flex:1;min-height:0;background:#111;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:0}
+canvas{display:block;width:100%;height:100%;cursor:none}
+#cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;background:#111;color:#c9c9c4}
+#cover[hidden]{display:none}
+#cover p{margin:0}
+#cover button{background:#ff5b2e;color:#111;font-weight:600;padding:0 28px}
+#keys{display:none;gap:5px;padding:6px 4px;background:#0b0b0b}
+#keys.on{display:grid}
+#keys div{display:flex;gap:4px;justify-content:center}
+#keys button{flex:1 1 0;max-width:72px;min-height:44px;padding:0;border-radius:6px;line-height:1.05;font-size:16px}
+#keys .wide{flex-grow:1.7;max-width:130px;font-size:14px}
+#keys .space{flex-grow:4;max-width:420px;font-size:14px}
+#keys small{display:block;font-size:13px;color:#ffa78e}
+</style>
+</head>
+<body>
+<header>
+  <h1>SonogonOS</h1>
+  <button id="kbd" aria-pressed="false">키보드</button>
+  <button id="full" hidden>전체 화면</button>
+  <button id="again">다시 켜기</button>
+</header>
+<main id="screen" role="application" aria-label="SonogonOS 화면" tabindex="0">
+  <canvas></canvas>
+  <div id="cover"><p id="status" role="status">컴퓨터를 켜는 중…</p><button id="power" hidden>켜기</button></div>
+</main>
+<div id="keys" role="group" aria-label="화면 키보드"></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const area = $('screen'), canvas = area.querySelector('canvas'), pen = canvas.getContext('2d', { alpha: false });
+let program, os = null, w = 0, h = 0, began = 0, broken = false;
+class Off { constructor(restart) { this.restart = restart; } }
+
+// ---------------------------------------------------------------- 켜기, 끄기, 화면
+
+// 넓은 화면은 1:1, 휴대폰처럼 좁은 화면은 앱이 들어갈 만큼 넓게 잡고 줄여서 보여 줌
+const fit = () => {
+  const cw = Math.max(area.clientWidth, 1), ch = Math.max(area.clientHeight, 1);
+  const scale = Math.min(cw / 660, ch / 480, 1) || 1;
+  let nw = cw / scale, nh = ch / scale;
+  const over = Math.max(nw / 1920, nh / 1200, 1);
+  return [Math.round(nw / over), Math.round(nh / over)];
+};
+const cover = (text, button) => { $('cover').hidden = text === null; $('status').textContent = text ?? ''; $('power').hidden = !button; };
+const text = (at, n) => new TextDecoder().decode(new Uint8Array(os.memory.buffer, at, n));
+
+const imports = { js: {
+  log: (at, n) => console.log(text(at, n).trim()),
+  clock: i => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()][i]; },
+  off: restart => { throw new Off(restart); },
+} };
+
+const start = async () => {
+  os = null;
+  broken = false;
+  const made = (await WebAssembly.instantiate(program, imports)).exports;
+  os = made;
+  [w, h] = fit();
+  canvas.width = w;
+  canvas.height = h;
+  began = performance.now();
+  if (!os.start(w, h)) throw new Error('메모리가 부족합니다');
+  cover(null);
+};
+const power = () => start().catch(e => { os = null; cover('OS를 켜지 못했습니다. (' + e.message + ')', true); });
+
+// OS 안에서 '끄기'나 '다시 시작'을 누르면 예외로 빠져나옴
+const guard = work => {
+  if (!os) return;
+  try { work(); }
+  catch (e) {
+    if (e instanceof Off) {
+      os = null;
+      if (e.restart) power(); else cover('SonogonOS가 꺼졌습니다.', true);
+    } else {
+      console.error(e);
+      if (broken) { os = null; cover('문제가 생겨 멈췄습니다.', true); return; }
+      broken = true;
+      try { os.fault(); show([0, 0, w, h]); } catch { os = null; cover('문제가 생겨 멈췄습니다.', true); }
+    }
+  }
+};
+
+const show = ([x, y, cw, ch]) => {
+  if (cw) pen.putImageData(new ImageData(new Uint8ClampedArray(os.memory.buffer, os.pixels(), w * h * 4), w, h), 0, 0, x, y, cw, ch);
+};
+const frame = () => {
+  requestAnimationFrame(frame);
+  if (!broken) guard(() => show(new Int32Array(os.memory.buffer, os.step(performance.now() - began), 4)));
+};
+new ResizeObserver(() => {
+  const [nw, nh] = fit();
+  if (!os || broken || (nw === w && nh === h)) return;
+  guard(() => {
+    if (!os.resize(nw, nh)) return;
+    canvas.width = w = nw;
+    canvas.height = h = nh;
+    show(new Int32Array(os.memory.buffer, os.step(performance.now() - began), 4));
+  });
+}).observe(area);
+
+// ---------------------------------------------------------------- 키보드: 키 위치 -> PC 스캔코드
+
+const code = {};
+const put = (names, first) => names.split(' ').forEach((n, i) => code[n] = [first + i]);
+put('Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace Tab', 1);
+put('KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Enter ControlLeft', 16);
+put('KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Backquote ShiftLeft Backslash', 30);
+put('KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight NumpadMultiply AltLeft Space CapsLock F1 F2 F3 F4', 44);
+put('Numpad7 Numpad8 Numpad9 NumpadSubtract Numpad4 Numpad5 Numpad6 NumpadAdd Numpad1 Numpad2 Numpad3 Numpad0 NumpadDecimal', 0x47);
+Object.entries({ NumpadEnter: 0x1C, NumpadDivide: 0x35, AltRight: 0x38, Lang1: 0x38, HangulMode: 0x38,
+  Home: 0x47, ArrowUp: 0x48, PageUp: 0x49, ArrowLeft: 0x4B, ArrowRight: 0x4D, End: 0x4F, ArrowDown: 0x50, PageDown: 0x51,
+  Delete: 0x53, MetaLeft: 0x5B, MetaRight: 0x5C }).forEach(([k, v]) => code[k] = [0xE0, v]);
+code.ControlRight = [0x1D];
+code.MetaLeft = code.MetaRight = null;               // 맥의 Cmd와 윈도우 키는 브라우저에 양보
+
+const key = (name, down) => {
+  const c = code[name];
+  if (!c || !os) return false;
+  if (broken) { if (down) power(); return true; }
+  guard(() => c.forEach((b, i) => os.key(!down && i === c.length - 1 ? b | 0x80 : b)));
+  return true;
+};
+const held = new Set();
+addEventListener('keydown', e => {
+  if (e.metaKey || e.code === 'F5' || (e.target.closest('button') && /^(Enter|Space|Tab)$/.test(e.code))) return;
+  // 한글 입력 상태의 브라우저는 key 대신 'Process'를 주지만 키 위치(code)는 그대로라서 문제없음
+  if (key(e.code, true)) { held.add(e.code); e.preventDefault(); }
+});
+addEventListener('keyup', e => { if (held.delete(e.code)) key(e.code, false); });
+addEventListener('blur', () => { held.forEach(k => key(k, false)); held.clear(); });
+
+// ---------------------------------------------------------------- 마우스와 터치
+
+const mouse = (e, wheel = 0) => {
+  const r = canvas.getBoundingClientRect();
+  guard(() => os.mouse((e.clientX - r.left) * w / r.width, (e.clientY - r.top) * h / r.height, e.buttons & 7, wheel));
+};
+canvas.addEventListener('pointerdown', e => {
+  if (!e.isPrimary) return;
+  e.preventDefault();
+  area.focus({ preventScroll: true });
+  if (broken) { power(); return; }
+  canvas.setPointerCapture(e.pointerId);
+  mouse(e);
+});
+for (const t of ['pointermove', 'pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (e.isPrimary && !broken) mouse(e); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+let rolled = 0;
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  rolled += e.deltaMode ? e.deltaY * 33 : e.deltaY;
+  const n = Math.trunc(rolled / 50);
+  rolled -= n * 50;
+  if (n && !broken) mouse(e, Math.max(-4, Math.min(4, n)));
+}, { passive: false });
+
+// ---------------------------------------------------------------- 화면 키보드
+
+const jamo = { Q: 'ㅂ', W: 'ㅈ', E: 'ㄷ', R: 'ㄱ', T: 'ㅅ', Y: 'ㅛ', U: 'ㅕ', I: 'ㅑ', O: 'ㅐ', P: 'ㅔ', A: 'ㅁ', S: 'ㄴ', D: 'ㅇ', F: 'ㄹ', G: 'ㅎ', H: 'ㅗ', J: 'ㅓ', K: 'ㅏ', L: 'ㅣ', Z: 'ㅋ', X: 'ㅌ', C: 'ㅊ', V: 'ㅍ', B: 'ㅠ', N: 'ㅜ', M: 'ㅡ' };
+const letters = s => [...s].map(c => `<button data-k="Key${c}">${c.toLowerCase()}<small>${jamo[c]}</small></button>`).join('');
+$('keys').innerHTML = [
+  [...'1234567890'].map(c => `<button data-k="Digit${c}">${c}</button>`).join(''), letters('QWERTYUIOP'), letters('ASDFGHJKL'),
+  `<button class="wide" id="shift" aria-pressed="false">Shift</button>${letters('ZXCVBNM')}<button class="wide" data-k="Backspace">지움</button>`,
+  '<button class="wide" data-k="AltRight">한/영</button><button data-k="Slash">/</button><button class="space" data-k="Space">띄어쓰기</button><button data-k="Period">.</button><button class="wide" data-k="Enter">Enter</button>',
+].map(r => `<div>${r}</div>`).join('');
+const shift = on => $('shift').setAttribute('aria-pressed', on), shifted = () => $('shift').getAttribute('aria-pressed') === 'true';
+let repeat;
+const release = () => { clearTimeout(repeat); clearInterval(repeat); };
+$('keys').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  e.preventDefault();
+  if (b.id === 'shift') { shift(!shifted()); return; }
+  const tap = () => { key(b.dataset.k, true); key(b.dataset.k, false); };
+  if (shifted()) { key('ShiftLeft', true); tap(); key('ShiftLeft', false); shift(false); return; }
+  tap();
+  release();
+  if (b.dataset.k === 'Backspace') repeat = setTimeout(() => repeat = setInterval(tap, 60), 400);
+});
+for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('keys').addEventListener(t, release);
+$('keys').addEventListener('contextmenu', e => e.preventDefault());
+
+$('kbd').onclick = () => { $('kbd').setAttribute('aria-pressed', $('keys').classList.toggle('on')); area.focus({ preventScroll: true }); };
+$('full').hidden = !document.fullscreenEnabled;
+$('full').onclick = () => { area.requestFullscreen().catch(() => { $('full').hidden = true; }); area.focus({ preventScroll: true }); };
+$('again').onclick = $('power').onclick = () => { if (program) power(); area.focus({ preventScroll: true }); };
+
+(async () => {
+  const r = await fetch('sonogonos.wasm');
+  if (!r.ok) throw new Error('파일을 받지 못함 ' + r.status);
+  program = await WebAssembly.compile(await r.arrayBuffer());
+  await start();
+  area.focus({ preventScroll: true });
+  requestAnimationFrame(frame);
+})().catch(e => cover('OS를 켜지 못했습니다. 새로고침해 보세요. (' + e.message + ')'));
+}
+</script>
+</body>
+</html>

@@ -18,7 +18,8 @@ struct font { const struct glyph *glyphs; u16 count; u8 line; };
 struct icon_ref { int id; int size; u32 off; };
 
 extern int gfx_w, gfx_h;
-bool gfx_init(const struct bootinfo *);
+bool gfx_init(int w, int h);                         // 메모리가 모자라면 false
+bool gfx_resize(int w, int h);                       // 화면 크기 바꾸기. 모자라면 그대로 두고 false
 
 // 그릴 수 있는 범위(화면 좌표)와 원점. 이후의 좌표는 모두 원점 기준입니다.
 void gfx_view(rect clip, int origin_x, int origin_y);

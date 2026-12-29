@@ -1,29 +1,18 @@
-// 메모리: E820 지도를 읽고, 커널 뒤쪽의 빈 공간을 힙으로 씁니다.
+// 메모리: 비어 있는 공간을 잘라서 나눠 주고 돌려받습니다.
 #include "sys.h"
 
-struct e820 { u64 base, len; u32 type, ext; } __attribute__((packed));
 struct block { u32 size; u32 used; struct block *prev, *next; };   // 16바이트
 
-extern u8 __bss_end[];
 u32 mem_total_kb;
 static struct block *heap;
-static u32 used_bytes;
+static u32 used_bytes, image;
 
-void mem_init(const struct bootinfo *bi)
+void mem_init(void *start, void *end, u32 total_kb, u32 image_kb)
 {
-    const struct e820 *map = (const struct e820 *)(uintptr_t)bi->e820_addr;
-    u32 start = ((u32)__bss_end + 15) & ~15u, end = 0;
-    u64 total = 0;
-    for (int i = 0; i < bi->e820_count; i++) {
-        if (map[i].type != 1) continue;
-        total += map[i].len;
-        u64 top = map[i].base + map[i].len;
-        if (map[i].base <= start && top > start) end = top > 0x20000000 ? 0x20000000 : (u32)top;
-    }
-    mem_total_kb = total >> 10;
-    if (end < start + (8 << 20)) panic("메모리가 부족합니다 (32MB 이상 필요)", 0);
-    heap = (struct block *)start;
-    *heap = (struct block){ .size = (end - start - sizeof *heap) & ~15u };
+    heap = (struct block *)(((u32)start + 15) & ~15u);
+    *heap = (struct block){ .size = ((u32)end - (u32)heap - sizeof *heap) & ~15u };
+    mem_total_kb = total_kb;
+    image = image_kb;
 }
 
 void *kmalloc(u32 bytes)
@@ -65,4 +54,4 @@ void kfree(void *p)
     }
 }
 
-u32 mem_used_kb(void) { return (used_bytes + (u32)__bss_end - 0x100000) >> 10; }
+u32 mem_used_kb(void) { return (used_bytes >> 10) + image; }

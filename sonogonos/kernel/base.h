@@ -1,4 +1,4 @@
-// 어디서나 쓰는 기본 자료형, 포트 입출력, 문자열 함수
+// 어디서나 쓰는 기본 자료형과 문자열 함수
 #pragma once
 #include <stdarg.h>
 #include <stdbool.h>
@@ -16,17 +16,6 @@ typedef int32_t i32;
 static inline int imin(int a, int b) { return a < b ? a : b; }
 static inline int imax(int a, int b) { return a > b ? a : b; }
 static inline int iclamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-static inline void outb(u16 port, u8 v) { asm volatile("outb %0, %1" : : "a"(v), "Nd"(port)); }
-static inline void outw(u16 port, u16 v) { asm volatile("outw %0, %1" : : "a"(v), "Nd"(port)); }
-static inline u8 inb(u16 port) { u8 v; asm volatile("inb %1, %0" : "=a"(v) : "Nd"(port)); return v; }
-
-// boot/boot.asm의 BOOTINFO와 같은 배치
-struct bootinfo {
-    u32 framebuffer;
-    u16 pitch, width, height, bpp;
-    u16 e820_count, e820_addr;
-} __attribute__((packed));
 
 void *memcpy(void *dst, const void *src, size_t n);
 void *memmove(void *dst, const void *src, size_t n);
