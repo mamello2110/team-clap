@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>팀 클랩 가입 신청 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+  :root {
+    --ink: #111111;
+    --paper: #F4F4F2;
+    --line: #E4E4E0;
+    --field: #CFCFCB;
+    --orange: #FF5B2E;
+    --orange-text: #C2380F;
+    --grey: #555555;
+    --muted: #6B6B6B;
+    --danger: #B42318;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Inter', 'Noto Sans KR', system-ui, sans-serif; color: var(--ink); background: var(--paper); line-height: 1.5; }
+  a { color: var(--orange-text); }
+  a:hover { color: #8F2A0B; }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  .site-header { background: #FFFFFF; border-bottom: 1px solid var(--line); }
+  .site-header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; padding-top: 10px; padding-bottom: 10px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand b { font-weight: 800; letter-spacing: 0.12em; }
+  .brand .tag { font-size: 13px; font-weight: 700; color: #FFFFFF; background: var(--ink); padding: 3px 10px; border-radius: 999px; }
+  .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 14px; }
+  .who { color: var(--muted); }
+
+  button, .btn { font: inherit; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--ink);
+    background: var(--ink); color: #FFFFFF; font-weight: 700; font-size: 15px; cursor: pointer; text-decoration: none;
+  }
+  .btn:hover { background: #2A2A2A; color: #FFFFFF; }
+  .btn-ghost { background: #FFFFFF; color: var(--ink); border-color: var(--field); }
+  .btn-ghost:hover { background: var(--paper); color: var(--ink); }
+  .btn-danger { background: #FFFFFF; color: var(--danger); border-color: #F1C4BF; }
+  .btn-danger:hover { background: #FEF3F2; color: var(--danger); }
+  .btn-sm { min-height: 36px; padding: 0 12px; font-size: 14px; }
+  .btn:disabled { opacity: 0.55; cursor: progress; }
+  .btn:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+  .center-card { max-width: 420px; margin: 72px auto; background: #FFFFFF; border-radius: 20px; padding: 32px; }
+  .center-card h1 { margin: 0 0 8px; font-size: 28px; font-weight: 900; letter-spacing: -0.02em; }
+  .center-card p { margin: 0 0 20px; color: var(--grey); }
+  form .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .field > span { font-weight: 600; font-size: 14px; }
+  input[type="email"], input[type="password"], textarea, select {
+    font: inherit; font-size: 16px; width: 100%; min-height: 46px; padding: 10px 12px;
+    border: 1px solid var(--field); border-radius: 10px; background: #FFFFFF; color: var(--ink);
+  }
+  textarea { min-height: 72px; resize: vertical; font-size: 15px; }
+  .error { color: var(--danger); font-size: 14px; margin: 0 0 12px; min-height: 1em; }
+
+  .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 40px 0 8px; }
+  .toolbar h1 { margin: 0; font-size: 32px; font-weight: 900; letter-spacing: -0.02em; }
+  .note-top { margin: 0 0 20px; font-size: 14px; color: var(--muted); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .filters button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--field); background: #FFFFFF; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+  .filters button:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+  .list { display: flex; flex-direction: column; gap: 16px; padding-bottom: 64px; }
+  .app { background: #FFFFFF; border-radius: 20px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .app-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .app-head h2 { margin: 0; font-size: 20px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .meta { font-size: 14px; color: var(--muted); }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--paper); color: var(--ink); }
+  .st-new { background: #FFF1EC; color: #7A2408; }
+  .st-reviewing { background: #EEF2FF; color: #2A3A8C; }
+  .st-accepted { background: var(--ink); color: #FFFFFF; }
+  .st-declined { background: var(--paper); color: var(--muted); }
+  .contact { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 15px; }
+  .intro { margin: 0; white-space: pre-line; font-size: 15px; background: var(--paper); border-radius: 12px; padding: 12px 14px; overflow-wrap: anywhere; }
+  .controls { display: grid; grid-template-columns: 200px 1fr auto; gap: 10px; align-items: start; }
+  .controls label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--grey); }
+  .controls .row-actions { display: flex; gap: 6px; align-self: end; }
+  @media (max-width: 680px) { .controls { grid-template-columns: 1fr; } .controls .row-actions { justify-self: start; } }
+  .empty { background: #FFFFFF; border-radius: 20px; padding: 24px; color: var(--muted); }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #FFFFFF; padding: 12px 18px; border-radius: 12px; font-size: 15px; max-width: calc(100vw - 32px); }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <div class="brand">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 200 200"><g transform="translate(0 -4)"><rect x="46" y="72" width="36" height="100" rx="18" fill="#111111" transform="rotate(10 64 172)"/><rect x="118" y="72" width="36" height="100" rx="18" fill="#111111" transform="rotate(-10 136 172)"/><g stroke="#FF5B2E" stroke-width="10" stroke-linecap="round"><line x1="100" y1="54" x2="100" y2="36"/><line x1="84" y1="60" x2="73" y2="47"/><line x1="116" y1="60" x2="127" y2="47"/></g></g></svg>
+      <b>TEAM CLAP</b>
+      <span class="tag">관리자</span>
+    </div>
+    <div class="header-right">
+      <a href="./admin.html">앱 관리</a>
+      <a href="./join.html" target="_blank" rel="noopener">가입 신청 페이지 보기</a>
+      <span class="who" id="who" hidden></span>
+      <button class="btn btn-ghost btn-sm" type="button" id="logout" hidden>로그아웃</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="center-card" id="view-setup" hidden>
+    <h1>설정이 필요해요</h1>
+    <p>config.js에 Supabase 주소와 공개 키를 넣은 뒤 이 페이지를 새로고침해 주세요.</p>
+  </section>
+
+  <section class="center-card" id="view-loading">
+    <p id="loading-msg">불러오는 중이에요…</p>
+  </section>
+
+  <section class="center-card" id="view-login" hidden>
+    <h1>관리자 로그인</h1>
+    <p>팀 가입 신청을 보고 관리하는 곳이에요.</p>
+    <form id="login-form" novalidate>
+      <label class="field"><span>이메일</span><input type="email" name="email" autocomplete="username" required></label>
+      <label class="field"><span>비밀번호</span><input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="error" id="login-error" role="alert"></p>
+      <button class="btn" type="submit" style="width:100%">로그인</button>
+    </form>
+  </section>
+
+  <section class="center-card" id="view-denied" hidden>
+    <h1>관리자 권한이 없어요</h1>
+    <p>이 계정은 관리자로 등록되어 있지 않아요.</p>
+    <button class="btn btn-ghost" type="button" id="denied-logout">다른 계정으로 로그인</button>
+  </section>
+
+  <section id="view-dash" hidden>
+    <div class="toolbar">
+      <h1>가입 신청</h1>
+      <button class="btn btn-ghost btn-sm" type="button" id="refresh">새로고침</button>
+    </div>
+    <p class="note-top">검토가 끝난 신청은 6개월 안에 지워 주세요. 신청한 사람과 그렇게 약속했어요.</p>
+    <div class="filters" id="filters" role="group" aria-label="상태로 거르기"></div>
+    <div class="list" id="list" aria-live="polite"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  'use strict';
+
+  var cfg = window.TEAMCLAP_CONFIG || {};
+  var configured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY &&
+    cfg.SUPABASE_URL.indexOf('YOUR-') === -1 && cfg.SUPABASE_ANON_KEY.indexOf('YOUR-') === -1);
+  var $ = function (id) { return document.getElementById(id); };
+  var views = ['setup', 'loading', 'login', 'denied', 'dash'];
+  var STATUS = [
+    ['new', '새 신청'],
+    ['reviewing', '검토 중'],
+    ['accepted', '합류'],
+    ['declined', '다음 기회']
+  ];
+  var LABEL = {};
+  STATUS.forEach(function (s) { LABEL[s[0]] = s[1]; });
+  var sb = null;
+  var items = [];
+  var filter = 'all';
+
+  function h(tag, props, children) {
+    var node = document.createElement(tag);
+    props = props || {};
+    Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'text') node.textContent = v;
+      else if (k === 'className') node.className = v;
+      else if (k.indexOf('on') === 0) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? '' : v);
+    });
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return node;
+  }
+  function show(name) {
+    views.forEach(function (v) { $('view-' + v).hidden = v !== name; });
+    var inside = name === 'dash' || name === 'denied';
+    $('logout').hidden = !inside;
+    $('who').hidden = !inside;
+  }
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+  }
+  function fmtDate(s) {
+    var d = new Date(s);
+    if (isNaN(d)) return '';
+    return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0') +
+      ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function safeUrl(u) {
+    try { var x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'http:') ? x.href : null; } catch (e) { return null; }
+  }
+  function errText(e) {
+    var m = (e && (e.message || e.error_description)) || '';
+    if (/row-level security|permission|not authorized/i.test(m)) return '권한이 없어요. 관리자 계정으로 다시 로그인해 주세요.';
+    if (/fetch|network/i.test(m)) return '인터넷 연결을 확인해 주세요.';
+    return m ? '문제가 생겼어요: ' + m : '문제가 생겼어요. 다시 시도해 주세요.';
+  }
+
+  // ---------- auth ----------
+  function enter() {
+    show('loading');
+    $('loading-msg').textContent = '관리자인지 확인하는 중이에요…';
+    return sb.auth.getUser().then(function (r) {
+      var user = r.data && r.data.user;
+      if (!user) { show('login'); return; }
+      $('who').textContent = user.email || '';
+      return sb.rpc('is_admin').then(function (res) {
+        if (res.error || res.data !== true) { show('denied'); return; }
+        show('dash');
+        return load();
+      });
+    }).catch(function () { show('login'); });
+  }
+
+  $('login-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    var email = f.email.value.trim();
+    var password = f.password.value;
+    var err = $('login-error');
+    err.textContent = '';
+    if (!email || !password) { err.textContent = '이메일과 비밀번호를 모두 넣어 주세요.'; return; }
+    var btn = f.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.textContent = '로그인 중…';
+    sb.auth.signInWithPassword({ email: email, password: password }).then(function (res) {
+      btn.disabled = false;
+      btn.textContent = '로그인';
+      if (res.error) {
+        err.textContent = /invalid/i.test(res.error.message || '') ? '이메일 또는 비밀번호가 맞지 않아요.' : errText(res.error);
+        return;
+      }
+      f.password.value = '';
+      enter();
+    }).catch(function (e) { btn.disabled = false; btn.textContent = '로그인'; err.textContent = errText(e); });
+  });
+
+  function logout() {
+    sb.auth.signOut().finally(function () { items = []; $('list').textContent = ''; show('login'); });
+  }
+  $('logout').addEventListener('click', logout);
+  $('denied-logout').addEventListener('click', logout);
+  $('refresh').addEventListener('click', function () { load(); });
+
+  // ---------- data ----------
+  function load() {
+    return sb.from('applications').select('*').order('created_at', { ascending: false }).then(function (res) {
+      if (res.error) throw res.error;
+      items = res.data || [];
+      render();
+    }).catch(function (e) {
+      $('list').textContent = '';
+      $('list').appendChild(h('p', { className: 'empty', text: '신청 목록을 불러오지 못했어요. ' + errText(e) }));
+    });
+  }
+
+  function renderFilters() {
+    var box = $('filters');
+    box.textContent = '';
+    var opts = [['all', '전체']].concat(STATUS);
+    opts.forEach(function (o) {
+      var n = o[0] === 'all' ? items.length : items.filter(function (a) { return a.status === o[0]; }).length;
+      box.appendChild(h('button', {
+        type: 'button', 'aria-pressed': filter === o[0] ? 'true' : 'false',
+        text: o[1] + ' ' + n,
+        onclick: function () { filter = o[0]; render(); }
+      }));
+    });
+  }
+
+  function render() {
+    renderFilters();
+    var list = $('list');
+    list.textContent = '';
+    var shown = items.filter(function (a) { return filter === 'all' || a.status === filter; });
+    if (!shown.length) {
+      list.appendChild(h('p', { className: 'empty', text: items.length ? '이 상태의 신청이 없어요.' : '아직 들어온 신청이 없어요.' }));
+      return;
+    }
+    shown.forEach(function (a) { list.appendChild(card(a)); });
+  }
+
+  function card(a) {
+    var link = a.portfolio_url ? safeUrl(a.portfolio_url) : null;
+    var sel = h('select', { 'aria-label': a.name + ' 신청 상태' }, STATUS.map(function (s) {
+      return h('option', { value: s[0], text: s[1], selected: a.status === s[0] });
+    }));
+    sel.addEventListener('change', function () { updateStatus(a, sel); });
+    var note = h('textarea', { maxlength: '1000', 'aria-label': a.name + ' 메모', placeholder: '관리자만 보는 메모' });
+    note.value = a.admin_note || '';
+
+    return h('article', { className: 'app', 'aria-label': a.name + ' 신청' }, [
+      h('div', { className: 'app-head' }, [
+        h('h2', {}, [a.name, h('span', { className: 'badge st-' + a.status, text: LABEL[a.status] || a.status })]),
+        h('span', { className: 'meta', text: fmtDate(a.created_at) })
+      ]),
+      h('div', { className: 'badges' }, (a.roles || []).map(function (r) { return h('span', { className: 'badge', text: r }); })),
+      h('div', { className: 'contact' }, [
+        h('a', { href: 'mailto:' + encodeURIComponent(a.email).replace(/%40/g, '@'), text: a.email }),
+        link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer nofollow', text: '포트폴리오 열기' }) : null
+      ]),
+      h('p', { className: 'intro', text: a.intro }),
+      h('div', { className: 'controls' }, [
+        h('label', {}, ['상태', sel]),
+        h('label', {}, ['메모', note]),
+        h('div', { className: 'row-actions' }, [
+          h('button', { className: 'btn btn-ghost btn-sm', type: 'button', text: '메모 저장', onclick: function (ev) { saveNote(a, note, ev.currentTarget); } }),
+          h('button', { className: 'btn btn-danger btn-sm', type: 'button', text: '삭제', 'aria-label': a.name + ' 신청 삭제', onclick: function (ev) { remove(a, ev.currentTarget); } })
+        ])
+      ])
+    ]);
+  }
+
+  function updateStatus(a, sel) {
+    var next = sel.value;
+    sel.disabled = true;
+    sb.from('applications').update({ status: next }).eq('id', a.id).then(function (res) {
+      sel.disabled = false;
+      if (res.error) { sel.value = a.status; toast(errText(res.error)); return; }
+      a.status = next;
+      toast(a.name + ' 님을 "' + LABEL[next] + '"(으)로 바꿨어요.');
+      render();
+    });
+  }
+
+  function saveNote(a, note, btn) {
+    var text = note.value.trim();
+    btn.disabled = true;
+    sb.from('applications').update({ admin_note: text || null }).eq('id', a.id).then(function (res) {
+      btn.disabled = false;
+      if (res.error) { toast(errText(res.error)); return; }
+      a.admin_note = text || null;
+      toast('메모를 저장했어요.');
+    });
+  }
+
+  function remove(a, btn) {
+    if (!window.confirm(a.name + ' 님의 신청을 삭제할까요?\n되돌릴 수 없어요.')) return;
+    btn.disabled = true;
+    sb.from('applications').delete().eq('id', a.id).then(function (res) {
+      if (res.error) { btn.disabled = false; toast(errText(res.error)); return; }
+      items = items.filter(function (x) { return x.id !== a.id; });
+      toast(a.name + ' 님의 신청을 삭제했어요.');
+      render();
+    });
+  }
+
+  // ---------- start ----------
+  if (!configured) { show('setup'); return; }
+  if (!window.supabase || !window.supabase.createClient) {
+    $('loading-msg').textContent = '필요한 파일을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
+    return;
+  }
+  sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange(function (event) {
+    if (event === 'SIGNED_OUT') show('login');
+  });
+  sb.auth.getSession().then(function (r) {
+    if (r.data && r.data.session) enter();
+    else show('login');
+  }).catch(function () { show('login'); });
+})();
+</script>
+</body>
+</html>
