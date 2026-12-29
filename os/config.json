@@ -1,0 +1,37 @@
+{
+  "name": "Clap OS",
+  "wallpaper": { "enabled": true, "text": "Clap OS", "background": "#111111", "accent": "#FF5B2E" },
+  "settings": [
+    {"enabled": true, "label": "앱 다크 모드", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "AppsUseLightTheme", "value": 0},
+    {"enabled": true, "label": "작업표시줄/시작 메뉴 다크 모드", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "SystemUsesLightTheme", "value": 0},
+    {"enabled": true, "label": "파일 확장자 항상 표시", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "HideFileExt", "value": 0},
+    {"enabled": true, "label": "파일 탐색기를 '내 PC'로 열기", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LaunchTo", "value": 1},
+    {"enabled": false, "label": "작업표시줄 왼쪽 정렬 (Windows 11)", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "TaskbarAl", "value": 0},
+    {"enabled": true, "label": "작업표시줄 검색창을 아이콘으로 축소", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search", "name": "SearchboxTaskbarMode", "value": 1},
+    {"enabled": true, "label": "작업표시줄 '작업 보기' 버튼 숨기기", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "ShowTaskViewButton", "value": 0},
+    {"enabled": true, "label": "시작 메뉴 추천 광고 끄기 (Windows 11)", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "Start_IrisRecommendations", "value": 0},
+    {"enabled": true, "label": "시작 메뉴 추천 앱 끄기 (Windows 10)", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338388Enabled", "value": 0},
+    {"enabled": true, "label": "Windows 팁/제안 알림 끄기", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-338389Enabled", "value": 0},
+    {"enabled": true, "label": "업데이트 후 환영 화면 끄기", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-310093Enabled", "value": 0},
+    {"enabled": true, "label": "설정 앱 추천 콘텐츠 끄기 (1/2)", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353694Enabled", "value": 0},
+    {"enabled": true, "label": "설정 앱 추천 콘텐츠 끄기 (2/2)", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SubscribedContent-353696Enabled", "value": 0},
+    {"enabled": true, "label": "추천 앱 자동 설치 끄기", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "name": "SilentInstalledAppsEnabled", "value": 0},
+    {"enabled": true, "label": "맞춤 광고 ID 끄기", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "name": "Enabled", "value": 0}
+  ],
+  "install": [
+    {"enabled": true, "label": "Chrome", "id": "Google.Chrome"},
+    {"enabled": true, "label": "카카오톡", "id": "Kakao.KakaoTalk"},
+    {"enabled": true, "label": "7-Zip", "id": "7zip.7zip"},
+    {"enabled": true, "label": "VLC 플레이어", "id": "VideoLAN.VLC"},
+    {"enabled": false, "label": "Discord", "id": "Discord.Discord"},
+    {"enabled": false, "label": "PowerToys", "id": "Microsoft.PowerToys"}
+  ],
+  "remove": [
+    {"enabled": true, "label": "Bing 뉴스", "package": "Microsoft.BingNews"},
+    {"enabled": true, "label": "솔리테어", "package": "Microsoft.MicrosoftSolitaireCollection"},
+    {"enabled": true, "label": "피드백 허브", "package": "Microsoft.WindowsFeedbackHub"},
+    {"enabled": false, "label": "도움말", "package": "Microsoft.GetHelp"},
+    {"enabled": false, "label": "Clipchamp 동영상 편집기", "package": "Clipchamp.Clipchamp"},
+    {"enabled": false, "label": "Office 허브", "package": "Microsoft.MicrosoftOfficeHub"}
+  ]
+}
