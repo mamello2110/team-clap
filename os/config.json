@@ -1,6 +1,6 @@
 {
-  "name": "소노곤OS",
-  "wallpaper": { "enabled": true, "text": "소노곤OS", "background": "#111111", "accent": "#FF5B2E" },
+  "name": "SonogonOS",
+  "wallpaper": { "enabled": true, "text": "SonogonOS", "background": "#111111", "accent": "#FF5B2E" },
   "settings": [
     {"enabled": true, "label": "앱 다크 모드", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "AppsUseLightTheme", "value": 0},
     {"enabled": true, "label": "작업표시줄/시작 메뉴 다크 모드", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "name": "SystemUsesLightTheme", "value": 0},

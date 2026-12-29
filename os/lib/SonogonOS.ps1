@@ -1,4 +1,4 @@
-﻿# 소노곤OS 공용 함수. Setup.ps1 / Restore.ps1 / 테스트에서 불러옵니다.
+﻿# SonogonOS 공용 함수. Setup.ps1 / Restore.ps1 / 테스트에서 불러옵니다.
 # 주의: Windows PowerShell 5.1이 한글을 읽으려면 이 파일은 "UTF-8 (BOM)"으로 저장해야 합니다.
 
 # ---------- Windows를 직접 건드리는 부분 ----------
