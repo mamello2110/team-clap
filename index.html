@@ -37,6 +37,9 @@
   .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); }
   .brand span { font-weight: 800; letter-spacing: 0.12em; font-size: 16px; }
   .brand:hover { color: var(--ink); }
+  .join-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; font-weight: 700; font-size: 15px; color: var(--ink); text-decoration: none; }
+  .join-link:hover { background: var(--paper); color: var(--ink); }
+  .join-link:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 
   .hero { padding: 64px 0 40px; }
   .eyebrow { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; font-weight: 700; color: var(--orange-text); }
@@ -103,6 +106,7 @@
       <svg aria-hidden="true" width="36" height="36" viewBox="0 0 200 200"><g transform="translate(0 -4)"><rect x="46" y="72" width="36" height="100" rx="18" fill="#111111" transform="rotate(10 64 172)"/><rect x="118" y="72" width="36" height="100" rx="18" fill="#111111" transform="rotate(-10 136 172)"/><g stroke="#FF5B2E" stroke-width="10" stroke-linecap="round"><line x1="100" y1="54" x2="100" y2="36"/><line x1="84" y1="60" x2="73" y2="47"/><line x1="116" y1="60" x2="127" y2="47"/></g></g></svg>
       <span>TEAM CLAP</span>
     </a>
+    <a class="join-link" href="./join.html">팀 가입 신청</a>
   </div>
 </header>
 
