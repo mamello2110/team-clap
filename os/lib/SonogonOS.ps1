@@ -1,4 +1,4 @@
-﻿# Clap OS 공용 함수. Setup.ps1 / Restore.ps1 / 테스트에서 불러옵니다.
+﻿# 소노곤OS 공용 함수. Setup.ps1 / Restore.ps1 / 테스트에서 불러옵니다.
 # 주의: Windows PowerShell 5.1이 한글을 읽으려면 이 파일은 "UTF-8 (BOM)"으로 저장해야 합니다.
 
 # ---------- Windows를 직접 건드리는 부분 ----------
@@ -41,14 +41,14 @@ function Get-StoreApp([string]$Package) { return Get-AppxPackage -Name $Package 
 function Remove-StoreApp($App) { $App | Remove-AppxPackage }
 
 function Set-Wallpaper([string]$File) {
-    if (-not ('ClapOS.Native' -as [type])) {
-        Add-Type -Namespace ClapOS -Name Native -MemberDefinition @'
+    if (-not ('SonogonOS.Native' -as [type])) {
+        Add-Type -Namespace SonogonOS -Name Native -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
 public static extern bool SystemParametersInfo(int action, int param, string value, int flags);
 '@
     }
     # 20 = SPI_SETDESKWALLPAPER, 3 = 저장하고 즉시 반영
-    if (-not [ClapOS.Native]::SystemParametersInfo(20, 0, $File, 3)) { throw '배경화면을 바꾸지 못했습니다.' }
+    if (-not [SonogonOS.Native]::SystemParametersInfo(20, 0, $File, 3)) { throw '배경화면을 바꾸지 못했습니다.' }
 }
 
 function New-WallpaperImage($Spec, [string]$File) {
@@ -136,7 +136,7 @@ function Show-Plan($Config) {
     Write-Host ''
 }
 
-function Invoke-ClapSetup($Config, [string]$Dir) {
+function Invoke-SonogonSetup($Config, [string]$Dir) {
     $script:Failures = @()
     New-Item -ItemType Directory -Path $Dir -Force | Out-Null
     $backup = Read-Backup $Dir
@@ -204,7 +204,7 @@ function Invoke-ClapSetup($Config, [string]$Dir) {
     }
 }
 
-function Invoke-ClapRestore([string]$Dir) {
+function Invoke-SonogonRestore([string]$Dir) {
     $script:Failures = @()
     $backup = Read-Backup $Dir
 
