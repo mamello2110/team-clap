@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Back to Windows
+Name[ko]=윈도우로 돌아가기
+Icon=sonogon-back
+Exec=/usr/lib/sonogon/to-windows
+Terminal=false
+Categories=System;

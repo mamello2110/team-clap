@@ -1,0 +1,6 @@
+#!/bin/sh
+# 구글 저장소만 새로 확인해서 크롬을 최신으로 유지합니다.
+list=$(ls /etc/apt/sources.list.d/google-chrome.* 2>/dev/null | head -n 1)
+[ -n "$list" ] || exit 0
+apt-get -q update -o Dir::Etc::sourcelist="$list" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 &&
+DEBIAN_FRONTEND=noninteractive apt-get -q -y install --only-upgrade google-chrome-stable

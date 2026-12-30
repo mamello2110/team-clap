@@ -1,0 +1,15 @@
+#!/bin/bash
+# 꾸미기부터 EXE까지 한 번에:  sudo build/all.sh <작업 폴더> <출력 폴더>
+# 처음에는 먼저 setup.sh를 한 번 실행해 두어야 합니다 (README 참고).
+set -eu -o pipefail
+L=$(realpath "$(dirname "$0")/.."); W=$(realpath "$1"); mkdir -p "$2"; O=$(realpath "$2")
+"$L/build/chroot.sh" "$W" true                       # 작업 층을 겹쳐 놓음
+mkdir -p "$W/root/tmp/boot"
+cp -r --no-preserve=ownership "$L/layer/." "$W/root/"
+cp "$L"/build/{dress,initrd}.sh "$W/root/tmp/"; cp "$L/boot/init" "$W/root/tmp/boot/"
+gcc -static -Os -Wall -Wextra -s -o "$W/root/tmp/boot/sonogon-map" "$L/boot/map.c"
+"$L/build/chroot.sh" "$W" bash /tmp/dress.sh
+"$L/build/chroot.sh" "$W" bash /tmp/initrd.sh /tmp/boot /tmp/initrd.img & initrd=$!
+"$L/build/layer.sh" "$W" "$O/sonogon.squashfs"
+wait $initrd; cp "$W/root/tmp/initrd.img" "$O/"
+"$L/windows/build.sh" "$O/sonogon.squashfs" "$O/initrd.img" "$O/SonogonOS.exe"

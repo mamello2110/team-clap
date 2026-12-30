@@ -1,0 +1,25 @@
+[General]
+AccentColor=232,80,34
+BrowserApplication=google-chrome.desktop
+ColorScheme=SonogonOS
+XftAntialias=true
+XftHintStyle=hintslight
+XftSubPixel=none
+font=Noto Sans CJK KR,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Noto Sans CJK KR,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Noto Sans CJK KR,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Noto Sans CJK KR,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[Icons]
+Theme=breeze
+
+[KDE]
+AnimationDurationFactor=1
+AutomaticLookAndFeel=false
+DefaultLightLookAndFeel=org.sonogon.desktop
+LookAndFeelPackage=org.sonogon.desktop
+SingleClick=false
+frameContrast=0.2
+
+[WM]
+activeFont=Noto Sans CJK KR,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1

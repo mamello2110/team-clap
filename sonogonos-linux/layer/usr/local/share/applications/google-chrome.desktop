@@ -1,0 +1,26 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Google Chrome
+GenericName=Web Browser
+GenericName[ko]=웹 브라우저
+Comment=Access the Internet
+Comment[ko]=인터넷에 연결합니다
+Exec=/usr/lib/sonogon/chrome %U
+Icon=google-chrome
+Terminal=false
+StartupNotify=true
+StartupWMClass=google-chrome
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[ko]=새 창
+Exec=/usr/lib/sonogon/chrome
+
+[Desktop Action new-private-window]
+Name=New Incognito Window
+Name[ko]=새 시크릿 창
+Exec=/usr/lib/sonogon/chrome --incognito

@@ -1,0 +1,8 @@
+#!/bin/sh
+# 메모리의 절반 크기만큼 압축 스왑(zram)을 만듦
+set -e
+modprobe zram
+size=$(awk '/MemTotal/{print int($2/2)}' /proc/meminfo)
+device=$(zramctl --find --algorithm zstd --size "${size}K")
+mkswap -q "$device"
+swapon -p 100 "$device"

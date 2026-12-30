@@ -1,0 +1,13 @@
+[Unit]
+Description=메모리 압축 (메모리가 적은 PC용)
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=basic.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/sonogon/swap
+
+[Install]
+WantedBy=basic.target

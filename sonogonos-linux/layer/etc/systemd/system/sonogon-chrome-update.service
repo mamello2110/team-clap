@@ -1,0 +1,10 @@
+[Unit]
+Description=Google Chrome 업데이트
+ConditionPathExists=/opt/google/chrome/google-chrome
+After=network-online.target sonogon-chrome.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sonogon/update-chrome
+Nice=10

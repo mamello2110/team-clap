@@ -1,0 +1,122 @@
+#!/bin/sh
+# SonogonOS 시동: 윈도우 C 드라이브의 SonogonOS 폴더에서 시스템을 읽어 시작합니다.
+#
+#   커널 명령줄   sonogon=<NTFS 일련번호>[:<폴더>]   예) sonogon=01DA3B5C7E9F1122:/SonogonOS
+#
+#   /run/sonogon/host    윈도우 드라이브 (읽기 전용)
+#   /run/sonogon/files   그 안의 SonogonOS 폴더
+#   /run/sonogon/base    base.squashfs   순정 시스템
+#   /run/sonogon/layer   sonogon.squashfs   우리가 바꾼 것
+#   /run/sonogon/data    data.img   사용자가 저장한 것 (ext4)
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+mkdir -p /proc /sys /dev /run /root /tmp
+mount -t proc -o nodev,noexec,nosuid proc /proc
+mount -t sysfs -o nodev,noexec,nosuid sysfs /sys
+mount -t devtmpfs -o nosuid,mode=0755 dev /dev
+mkdir -p /dev/pts; mount -t devpts -o noexec,nosuid,gid=5,mode=0620 devpts /dev/pts
+mount -t tmpfs -o nodev,nosuid,size=20%,mode=0755 tmpfs /run
+exec </dev/null >/dev/kmsg 2>&1
+
+debug=
+where=
+for word in $(cat /proc/cmdline); do
+    case $word in
+        sonogon=*) where=${word#sonogon=} ;;
+        sonogon.debug) debug=1 ;;
+    esac
+done
+uuid=${where%%:*}
+folder=${where#"$uuid"}; folder=${folder#:}; folder=${folder:-/SonogonOS}
+S=/run/sonogon
+mkdir -p $S/host $S/files $S/base $S/layer $S/data
+
+say() { echo "sonogon: $*"; }
+picture() { plymouth display-message --text="$1" 2>/dev/null; }
+
+# 시작할 수 없으면 이유를 보여주고 윈도우로 돌아감 (다음 부팅은 원래대로 윈도우)
+fail() {
+    say "실패: $2"
+    if [ "$debug" ]; then plymouth quit; exec sh </dev/console >/dev/console 2>&1; fi
+    picture "$1"
+    sleep 15
+    sync
+    reboot -f
+}
+
+/usr/lib/systemd/systemd-udevd --daemon --resolve-names=never
+[ "$debug" ] && plymouth_debug="--debug --debug-file=/run/plymouth.log"
+plymouthd $plymouth_debug --mode=boot --attach-to-session --pid-file=/run/plymouth/pid 2>/dev/null
+plymouth show-splash 2>/dev/null
+udevadm trigger --type=subsystems --action=add
+udevadm trigger --type=devices --action=add
+for m in ntfs3 overlay; do modprobe $m; done
+
+# 1. 윈도우 드라이브를 읽기 전용으로
+disk=
+n=0
+while [ $n -lt 150 ]; do
+    if [ -e "/dev/disk/by-uuid/$uuid" ]; then disk=$(readlink -f "/dev/disk/by-uuid/$uuid"); break; fi
+    sleep 0.2
+    n=$((n + 1))
+done
+[ "$disk" ] || fail msg-disk "디스크 $uuid 를 찾지 못함"
+say "디스크 $disk"
+mount -t ntfs3 -o ro,noatime,iocharset=utf8,uid=1000,gid=1000,fmask=0133,dmask=0022,nohidden "$disk" $S/host || fail msg-disk "NTFS를 붙이지 못함"
+[ -f "$S/host$folder/base.squashfs" ] && [ -f "$S/host$folder/sonogon.squashfs" ] || fail msg-files "$folder 안에 시스템 파일이 없음"
+mount --bind "$S/host$folder" $S/files
+
+# 2. 시스템 (읽기 전용 두 겹)
+for part in base layer; do
+    file=$S/files/base.squashfs
+    [ $part = layer ] && file=$S/files/sonogon.squashfs
+    loop=$(losetup --find --show --read-only --direct-io=on "$file" || losetup --find --show --read-only "$file") || fail msg-files "$file loop 실패"
+    mount -t squashfs -o ro,noatime "$loop" $S/$part || fail msg-files "$file 이 손상됨"
+done
+
+# 3. 저장 공간: data.img의 자리에만 직접 씀. 확인이 안 되면 메모리를 씀 (끄면 사라짐)
+save() {
+    image=$S/files/data.img
+    [ -f "$image" ] || { say "data.img 없음"; return 1; }
+    loop=$(losetup --find --show --direct-io=on "$disk" || losetup --find --show "$disk") || return 1
+    sonogon-map "$image" "$loop" > /run/sonogon/data.map || { losetup -d "$loop"; return 1; }
+    dmsetup create sonogon-data < /run/sonogon/data.map || return 1
+    dev=/dev/mapper/sonogon-data
+    n=0
+    while [ ! -b $dev ] && [ $n -lt 25 ]; do dmsetup mknodes; sleep 0.1; n=$((n + 1)); done
+    # 설치 프로그램이 앞뒤에 적어 둔 표시가 모두 있을 때만 새로 포맷함
+    size=$(blockdev --getsize64 $dev)
+    head=$(dd if=$dev bs=16 count=1 2>/dev/null | tr -d '\000')
+    tail=$(dd if=$dev bs=4096 skip=$((size / 4096 - 1)) count=1 2>/dev/null | dd bs=16 count=1 2>/dev/null | tr -d '\000')
+    if [ "$head" = SONOGON-EMPTY-01 ] && [ "$tail" = SONOGON-EMPTY-01 ]; then
+        say "저장 공간을 처음 준비함"
+        mkfs.ext4 -q -F -m 0 -L sonogon-data -E nodiscard $dev || return 1
+    fi
+    [ "$(blkid -p -s LABEL -o value $dev)" = sonogon-data ] || { say "저장 공간의 표시가 다름"; return 1; }
+    e2fsck -p $dev
+    [ $? -lt 4 ] || { picture msg-check; e2fsck -y $dev; [ $? -lt 4 ] || return 1; }
+    mount -t ext4 -o rw,noatime $dev $S/data || return 1
+    mkdir -p $S/data/upper $S/data/work
+}
+if ! save; then
+    say "저장 공간을 쓸 수 없어 메모리를 씀"
+    dmsetup remove sonogon-data 2>/dev/null
+    mount -t tmpfs -o mode=0755,size=60% tmpfs $S/data
+    mkdir -p $S/data/upper $S/data/work
+    : > $S/not-saved
+fi
+
+# 4. 겹쳐서 하나로
+mount -t overlay -o "lowerdir=$S/layer:$S/base,upperdir=$S/data/upper,workdir=$S/data/work" sonogon /root || fail msg-files "overlay 실패"
+[ -x /root/usr/lib/systemd/systemd ] || fail msg-files "시스템이 비어 있음"
+
+# 파일 관리자에 내부용 장치가 보이지 않게
+mkdir -p /run/udev/rules.d
+{
+    echo 'SUBSYSTEM=="block", KERNEL=="loop*|dm-*|zram*", ENV{UDISKS_IGNORE}="1"'
+    echo "SUBSYSTEM==\"block\", KERNEL==\"${disk##*/}\", ENV{UDISKS_IGNORE}=\"1\""
+} > /run/udev/rules.d/99-sonogon.rules
+
+plymouth update-root-fs --new-root-dir=/root 2>/dev/null
+udevadm control --exit
+for d in dev proc sys run; do mkdir -p /root/$d; mount --move /$d /root/$d; done
+exec switch_root /root /usr/lib/systemd/systemd </root/dev/console >/root/dev/console 2>&1

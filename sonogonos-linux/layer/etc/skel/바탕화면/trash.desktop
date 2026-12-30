@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Link
+Name=Trash
+Name[ko]=휴지통
+Icon=user-trash-full
+EmptyIcon=user-trash
+URL=trash:/

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Link
+Name=My Files
+Name[ko]=내 파일
+Icon=user-home
+URL[$e]=$HOME

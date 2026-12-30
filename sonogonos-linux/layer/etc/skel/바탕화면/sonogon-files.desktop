@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Link
+Name=Windows Files
+Name[ko]=윈도우 파일
+Icon=drive-harddisk
+URL=file:///run/sonogon/host

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=SonogonOS
+Description=검은 화면에 글자와 진행 막대만
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/sonogon
+ScriptFile=/usr/share/plymouth/themes/sonogon/sonogon.script

@@ -1,0 +1,9 @@
+[Unit]
+Description=하루에 한 번 Google Chrome 업데이트 확인
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,13 @@
+[Hotkey]
+EnumerateWithTriggerKeys=True
+EnumerateSkipFirst=False
+
+[Hotkey/TriggerKeys]
+0=Hangul
+1=Shift+space
+
+[Behavior]
+ActiveByDefault=False
+ShareInputState=All
+ShowInputMethodInformation=True
+ShowInputMethodInformationWhenFocusIn=False

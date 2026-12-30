@@ -1,0 +1,4 @@
+#!/bin/sh
+# 저장 공간(data.img)을 쓰지 못하고 켜졌을 때만 알려 줌. boot/init이 표시를 남김
+[ -e /run/sonogon/not-saved ] || exit 0
+exec kdialog --title "SonogonOS" --icon sonogon --sorry "저장 공간을 열지 못해서, 지금 만드는 파일은 컴퓨터를 끄면 사라집니다.\n\n중요한 파일은 USB나 클라우드에 옮겨 두세요.\n윈도우에서 디스크 검사를 한 다음 SonogonOS.exe의 \"고치기 또는 업데이트\"를 눌러 보세요."

@@ -1,0 +1,54 @@
+# SonogonOS (리눅스판)
+
+윈도우 PC에 **USB 없이** 설치하는 우리 운영체제입니다. Kubuntu 26.04 LTS 위에 우리 부팅 화면, 바탕화면, 시작 버튼, 창 모양을 입히고 Google Chrome과 한글 입력을 넣었습니다.
+밑바닥부터 직접 만든 버전은 [`../sonogonos`](../sonogonos)에 있습니다.
+
+## 쓰는 법
+
+1. 윈도우에서 `SonogonOS.exe`를 실행하고 **설치하기**를 누릅니다. (약 4.5 GB를 받습니다)
+2. **지금 다시 시작해서 SonogonOS 켜기**를 누릅니다.
+3. 윈도우로 돌아가려면 바탕화면의 **윈도우로 돌아가기**를 누르거나 컴퓨터를 다시 시작합니다. 평소에는 늘 윈도우가 켜집니다.
+4. 지우려면 윈도우의 설정 > 앱에서 SonogonOS를 제거하거나, `SonogonOS.exe`를 다시 실행합니다.
+
+필요한 것: 윈도우 10/11 64비트(인텔·AMD), UEFI, 메모리 4 GB, C 드라이브 빈 공간 약 14 GB, 인터넷.
+윈도우 드라이브가 BitLocker(장치 암호화)로 암호화되어 있으면 설치하지 않고 안내만 합니다.
+
+## 어떻게 USB 없이 켜지나
+
+파티션을 나누거나 포맷하지 않습니다. 윈도우 드라이브에 폴더 하나를 만들고 그 안의 파일로 켭니다.
+
+| 어디에 | 무엇을 |
+|---|---|
+| `C:\SonogonOS` | `base.squashfs` 우분투 공식 이미지의 시스템 부분(그대로), `sonogon.squashfs` 우리가 바꾼 것, `data.img` 사용자가 저장하는 공간, `chrome.deb` |
+| EFI 구역의 `\EFI\SonogonOS` | 우분투의 서명된 부팅 파일(보안 부팅 지원), 커널, 우리가 만든 `initrd.img` (모두 약 32 MB) |
+| EFI 구역의 `\boot\grub\grub.cfg` | 위 폴더의 설정을 부르는 한 줄 |
+| 메인보드의 부팅 목록 | 맨 뒤에 `SonogonOS` 한 줄. 켤 때는 다음 한 번만 바꾸는 `BootNext`를 씀 |
+
+SonogonOS는 윈도우 드라이브를 **읽기 전용**으로만 엽니다. 쓰는 곳은 `data.img`가 차지한 자리뿐입니다. `boot/map.c`가 그 자리를 알아내고, 정말 그 파일의 내용이 맞는지 확인한 다음에만 씁니다. 확인이 안 되면 메모리에 저장하고(끄면 사라짐) 그 사실을 알려 줍니다.
+켜는 데 실패하면 한국어 안내를 15초 보여 주고 윈도우로 돌아갑니다.
+
+## 폴더
+
+- `boot/` 부팅: 시동 스크립트 `init`, 저장 공간 자리 찾기 `map.c`, GRUB 설정
+- `layer/` 시스템에 덮어쓰는 파일: 테마, 작업 표시줄, 부팅 화면, 한글 설정, Chrome 설치·업데이트
+- `art/` 로고, 배경, 부팅 화면, 창 테두리 그림을 만드는 스크립트
+- `build/` 만드는 스크립트
+- `windows/` 설치 프로그램 `SonogonOS.exe` (`test/`는 wine에서 돌려 보는 시험용)
+
+## 만들기
+
+리눅스에서 관리자 권한으로 실행합니다. `mingw-w64`, `squashfs-tools`, `python3-fonttools`, Playwright, Pretendard 글꼴이 필요합니다.
+
+```sh
+python3 art/make.py <Pretendard의 static 폴더>    # 그림을 바꿨을 때만
+# <작업>/filesystem.squashfs = Kubuntu 26.04.1 데스크톱 이미지의 casper/filesystem.squashfs
+build/chroot.sh <작업> true && cp build/setup.sh <작업>/root/tmp/
+build/chroot.sh <작업> bash /tmp/setup.sh         # 프로그램 넣고 빼기 (처음 한 번)
+build/all.sh <작업> <출력 폴더>                   # 꾸미기, 시동 파일, 우리 층, SonogonOS.exe
+```
+
+우분투 이미지가 새 버전으로 바뀌면 `windows/setup.c`의 주소, 위치, 크기, sha256을 함께 고쳐야 합니다. 값이 다르면 설치 프로그램은 설치하지 않고 멈춥니다.
+
+## 라이선스와 이름
+
+우분투·KDE·리눅스 프로그램은 각자의 라이선스를 따르며, 설치 프로그램이 우분투 공식 서버에서 직접 받습니다. Google Chrome은 구글의 프로그램이라 이 저장소와 EXE에 들어 있지 않고, 사용자의 PC가 구글 서버에서 받습니다. SonogonOS는 Canonical, KDE, Google, Microsoft와 관계가 없습니다.

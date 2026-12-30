@@ -1,0 +1,61 @@
+# 검은 화면, 가운데 글자 "SonogonOS", 그 아래 진행 막대. 로고 그림은 없음.
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+k = Math.Int(Window.GetHeight() / 1080 * 2 + 0.5) / 2;
+if (k < 1) k = 1;
+W = Window.GetWidth();
+H = Window.GetHeight();
+
+raw = Image("name.png");
+name.image = raw.Scale(raw.GetWidth() * k * 0.8, raw.GetHeight() * k * 0.8);
+name.sprite = Sprite(name.image);
+name.sprite.SetPosition(Math.Int(Window.GetX() + (W - name.image.GetWidth()) / 2), Math.Int(Window.GetY() + H * 0.46 - name.image.GetHeight() / 2), 10);
+
+bw = Math.Int(240 * k);
+bh = Math.Int(4 * k);
+bx = Math.Int(Window.GetX() + (W - bw) / 2);
+by = Math.Int(Window.GetY() + H * 0.60);
+track = Sprite(Image("track.png").Scale(bw, bh));
+track.SetPosition(bx, by, 10);
+fill_raw = Image("fill.png");
+fill = Sprite();
+fill.SetPosition(bx, by, 11);
+shown = 0;
+goal = 0.04;
+drawn = 0;
+
+fun refresh() {
+    if (Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot") {
+        track.SetOpacity(0);
+        fill.SetOpacity(0);
+        return;
+    }
+    shown = shown + (goal - shown) * 0.06;
+    w = Math.Int(bw * shown);
+    if (w > bh && w != drawn) {
+        fill.SetImage(fill_raw.Scale(w, bh));
+        drawn = w;
+    }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+fun progress(time, p) {              # 시간이 갈수록 천천히 차고, 0.7에서 데스크톱 준비 화면이 이어받음
+    g = 0.7 * (1 - 1 / (1 + time / 9));
+    if (g > goal) goal = g;
+}
+Plymouth.SetBootProgressFunction(progress);
+
+fun quit() {
+}
+Plymouth.SetQuitFunction(quit);
+
+# 문제가 생겼을 때의 안내 글 (글자가 아니라 미리 그려 둔 그림의 이름을 받음)
+fun message(text) {
+    if (text != "msg-disk" && text != "msg-files" && text != "msg-check") return;
+    note_raw = Image(text + ".png");
+    note = note_raw.Scale(note_raw.GetWidth() * k / 2, note_raw.GetHeight() * k / 2);
+    global.note_sprite = Sprite(note);        # 함수가 끝나도 남아 있게
+    global.note_sprite.SetPosition(Math.Int(Window.GetX() + (W - note.GetWidth()) / 2), Math.Int(by + 40 * k), 12);
+}
+Plymouth.SetDisplayMessageFunction(message);

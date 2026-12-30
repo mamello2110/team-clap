@@ -1,0 +1,13 @@
+[Unit]
+Description=Google Chrome 설치 (처음 한 번)
+ConditionPathExists=!/opt/google/chrome/google-chrome
+ConditionPathExists=/run/sonogon/files/chrome.deb
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sonogon/install-chrome
+RemainAfterExit=yes
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

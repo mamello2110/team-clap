@@ -1,0 +1,7 @@
+#!/bin/sh
+# 윈도우에서 받아 둔 구글의 공식 설치 파일로 크롬을 설치합니다 (처음 한 번).
+set -e
+deb=/run/sonogon/files/chrome.deb
+[ -r "$deb" ] || exit 1
+[ "$(dpkg-deb -f "$deb" Package)" = google-chrome-stable ]
+DEBIAN_FRONTEND=noninteractive dpkg --force-confold -i "$deb"
