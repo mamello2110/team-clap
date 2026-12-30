@@ -15,6 +15,11 @@ Item {
 
     readonly property real unit: Math.max(0.6, Math.min(1.6, height / 1080))
     property bool open: false                        // 암호 칸이 나온 상태
+    property bool ready: false                       // 처음 나타나는 동작을 시작했는지
+    property bool leaving: false                     // 잠금이 풀려서 나가는 중
+    readonly property bool resting: ready && !open && !leaving                       // 시계와 위젯이 보이는 상태
+    readonly property bool card: open && !leaving                                   // 암호 칸이 보이는 상태
+    function ms(n) { return Kirigami.Units.longDuration > 0 ? n : 0; }              // 시스템 설정에서 애니메이션을 끄면 동작 없이
     property bool waiting: false                     // 암호를 확인하는 중
     property string message: ""
     property date now: new Date()
@@ -23,7 +28,7 @@ Item {
     Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
 
     function show() {
-        if (open) return;
+        if (open || leaving) return;
         open = true;
         message = "";
         Window.window?.requestActivate();
@@ -37,7 +42,7 @@ Item {
         front.forceActiveFocus();
     }
     function send() {
-        if (waiting || again.running) return;
+        if (waiting || leaving || again.running) return;
         waiting = true;
         message = "";
         authenticator.respond(box.text);
@@ -45,7 +50,7 @@ Item {
 
     Connections {
         target: authenticator
-        function onSucceeded() { Qt.quit(); }
+        function onSucceeded() { ui.waiting = false; ui.leaving = true; leave.restart(); }
         function onFailed(kind) {
             if (kind != 0) return;                   // 지문 같은 다른 방식의 실패
             ui.waiting = false;
@@ -67,6 +72,7 @@ Item {
     }
     KeyboardIndicator.KeyState { id: caps; key: Qt.Key_CapsLock }
 
+    Timer { id: leave; interval: ui.ms(420) + 10; onTriggered: Qt.quit() }          // 애니메이션이 어떻게 되든 이 시간 뒤에는 반드시 열림
     Timer { id: again; interval: 1500; onTriggered: { authenticator.startAuthenticating(); box.forceActiveFocus(); } }
     Timer { interval: 1000; running: true; repeat: true; onTriggered: ui.now = new Date() }
     Timer { interval: 30000; running: ui.open && !ui.waiting; repeat: true; onTriggered: if (!box.text.length) ui.hide() }
@@ -81,18 +87,18 @@ Item {
         anchors.fill: parent
         source: wallpaper
         visible: !ui.software && opacity > 0
-        opacity: ui.open ? 1 : 0
+        opacity: ui.card ? 1 : 0
         blurEnabled: true
         blurMax: 64
         blur: 1
         autoPaddingEnabled: false
-        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: ui.ms(380); easing.type: Easing.OutCubic } }
     }
     Rectangle {
         anchors.fill: parent
         color: "#000"
-        opacity: ui.open ? (ui.software ? 0.75 : 0.35) : 0
-        Behavior on opacity { NumberAnimation { duration: 260 } }
+        opacity: ui.card ? (ui.software ? 0.75 : 0.35) : 0
+        Behavior on opacity { NumberAnimation { duration: ui.ms(380) } }
     }
 
     // ---------------------------------------------------------------- 시계
@@ -115,11 +121,12 @@ Item {
         }
 
         Column {
-            x: ui.edge - (ui.open ? 60 * ui.unit : 0)
-            y: ui.edge * 0.7
-            opacity: ui.open ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: 180 } }
-            Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+            x: ui.edge - (ui.ready ? 0 : 90 * ui.unit)
+            y: ui.edge * 0.7 - (ui.open || ui.leaving ? 90 * ui.unit : 0)
+            opacity: ui.resting ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: ui.ms(ui.resting ? 500 : 200) } }
+            Behavior on x { NumberAnimation { duration: ui.ms(800); easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: ui.ms(380); easing.type: Easing.OutCubic } }
             Row {
                 Text {
                     id: hours
@@ -150,18 +157,22 @@ Item {
     // ---------------------------------------------------------------- 오른쪽 위젯. 하나를 읽지 못해도 나머지는 그대로 나옴
 
     Column {
-        x: ui.width - width - ui.edge + (ui.open ? 60 * ui.unit : 0)
+        x: ui.width - width - ui.edge
         y: ui.edge
         width: ui.side
         spacing: 12
-        visible: opacity > 0
-        opacity: ui.open ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 180 } }
-        Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
         Repeater {
             model: ["SonogonCalendar.qml", "SonogonSystem.qml", "SonogonMusic.qml"]
             Rectangle {
+                id: tile
                 required property string modelData
+                required property int index
+                opacity: ui.resting ? 1 : 0
+                transform: Translate {
+                    x: ui.resting ? 0 : 120 * ui.unit
+                    Behavior on x { SequentialAnimation { PauseAnimation { duration: ui.ms(tile.index * 90) } NumberAnimation { duration: ui.ms(ui.resting ? 700 : 300); easing.type: Easing.OutCubic } } }
+                }
+                Behavior on opacity { SequentialAnimation { PauseAnimation { duration: ui.ms(tile.index * 90) } NumberAnimation { duration: ui.ms(ui.resting ? 500 : 180) } } }
                 width: ui.side
                 height: content.item ? content.item.implicitHeight + 32 : 0
                 visible: content.status === Loader.Ready && content.item.shown
@@ -181,6 +192,7 @@ Item {
         color: "#f21a1a1a"
         opacity: sign.opacity
         visible: sign.visible
+        scale: sign.scale
         MouseArea { anchors.fill: parent }           // 카드 안을 눌렀을 때는 닫히지 않게
     }
     ColumnLayout {
@@ -189,12 +201,14 @@ Item {
         width: 320
         x: (ui.width - width) / 2 + shift
         y: (ui.height - height) / 2 + (ui.open ? 0 : 40 * ui.unit)
-        Behavior on y { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: ui.ms(420); easing.type: Easing.OutCubic } }
         spacing: 12
-        enabled: ui.open
+        enabled: ui.card
         visible: opacity > 0
-        opacity: ui.open ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 240 } }
+        opacity: ui.card ? 1 : 0
+        scale: ui.leaving ? 1.12 : ui.open ? 1 : 0.86           // 나올 때는 살짝 튀듯 커지고, 열리면 앞으로 다가오며 사라짐
+        Behavior on opacity { NumberAnimation { duration: ui.ms(260) } }
+        Behavior on scale { NumberAnimation { duration: ui.ms(ui.leaving ? 380 : 460); easing.type: ui.leaving ? Easing.OutCubic : Easing.OutBack; easing.overshoot: 1.4 } }
 
         SequentialAnimation {
             id: shake
@@ -232,8 +246,20 @@ Item {
             inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
             placeholderText: "암호"
             placeholderTextColor: "#b8b8b8"
-            color: "#fff"
-            selectionColor: "#E85022"
+            readonly property bool dots: echoMode === TextInput.Password
+            color: dots ? "transparent" : "#fff"          // 가린 암호는 아래의 점으로 직접 그림
+            selectionColor: dots ? "transparent" : "#E85022"
+            selectedTextColor: color
+            onTextChanged: {
+                while (marks.count > length) marks.remove(marks.count - 1);
+                if (marks.count < length) { while (marks.count < length) marks.append({}); glow.restart(); }
+            }
+            ListModel { id: marks }
+            cursorDelegate: Rectangle {
+                width: 2; color: "#FF5B2E"
+                visible: box.activeFocus && !box.dots && blink.on
+            }
+            Timer { id: blink; property bool on: true; interval: 530; running: box.activeFocus; repeat: true; onTriggered: on = !on }
             font.pixelSize: 17
             verticalAlignment: TextInput.AlignVCenter
             Accessible.name: "암호"
@@ -244,6 +270,56 @@ Item {
                 color: "#2e2e2e"
                 border.width: box.activeFocus ? 2 : 0
                 border.color: "#FF5B2E"
+                Rectangle {                          // 글자를 넣을 때마다 테두리가 번지듯 퍼짐
+                    id: ripple
+                    anchors.centerIn: parent
+                    width: parent.width; height: parent.height
+                    radius: height / 2
+                    color: "transparent"
+                    border { width: 2; color: "#FF5B2E" }
+                    opacity: 0
+                    ParallelAnimation {
+                        id: glow
+                        NumberAnimation { target: ripple; property: "opacity"; from: 0.55; to: 0; duration: ui.ms(340) }
+                        NumberAnimation { target: ripple; property: "width"; from: box.width; to: box.width + 16; duration: ui.ms(340); easing.type: Easing.OutCubic }
+                        NumberAnimation { target: ripple; property: "height"; from: box.height; to: box.height + 16; duration: ui.ms(340); easing.type: Easing.OutCubic }
+                    }
+                }
+            }
+            Item {                                   // 점: 하나씩 튀어나오고, 확인하는 동안 물결침
+                visible: box.dots && box.length > 0
+                clip: true
+                anchors { left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 92; top: parent.top; bottom: parent.bottom }
+                Rectangle { visible: box.selectedText.length > 0; x: line.x - 4; width: line.width + 8; height: 28; radius: 8; anchors.verticalCenter: parent.verticalCenter; color: "#80FF5B2E" }
+                Row {
+                    id: line
+                    spacing: 7
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: Math.min(2, parent.width - width - 10)
+                    Behavior on x { NumberAnimation { duration: ui.ms(120) } }
+                    Repeater {
+                        model: marks
+                        Rectangle {
+                            id: dot
+                            required property int index
+                            width: 11; height: 11; radius: 5.5
+                            color: "#fff"
+                            transform: Translate { id: hop }
+                            NumberAnimation on scale { from: 0; to: 1; duration: ui.ms(260); easing.type: Easing.OutBack; easing.overshoot: 3 }
+                            ColorAnimation on color { from: "#FF5B2E"; to: "#ffffff"; duration: ui.ms(420) }
+                            SequentialAnimation {
+                                running: ui.waiting && ui.ms(1) > 0
+                                loops: Animation.Infinite
+                                onStopped: hop.y = 0
+                                PauseAnimation { duration: dot.index % 12 * 60 }
+                                NumberAnimation { target: hop; property: "y"; to: -7; duration: 150; easing.type: Easing.OutQuad }
+                                NumberAnimation { target: hop; property: "y"; to: 0; duration: 150; easing.type: Easing.InQuad }
+                                PauseAnimation { duration: 700 - dot.index % 12 * 60 }
+                            }
+                        }
+                    }
+                }
+                Rectangle { x: line.x + line.width + 5; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 20; color: "#FF5B2E"; visible: box.activeFocus && blink.on }
             }
             component Small: Basic.AbstractButton {
                 property string glyph
@@ -302,7 +378,15 @@ Item {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 80 }
     }
 
-    opacity: 0
-    NumberAnimation on opacity { to: 1; duration: 220 }
+    // 부팅 화면의 검은 바탕에서 배경화면이 서서히 떠오르고, 이어서 시계와 위젯이 들어옴
+    Rectangle {
+        id: veil
+        anchors.fill: parent
+        z: 5
+        color: "#000"
+        visible: opacity > 0
+        NumberAnimation on opacity { from: 1; to: 0; duration: ui.ms(900); easing.type: Easing.InOutQuad }
+    }
+    Timer { interval: ui.ms(250) + 1; running: true; onTriggered: ui.ready = true }
     Component.onCompleted: front.forceActiveFocus()
 }
