@@ -11,6 +11,11 @@ for (const panel of panels()) {
             widget.currentConfigGroup = ['General'];
             widget.writeConfig('icon', '/usr/share/sonogon/start.svg');
         }
+        if (widget.type === 'org.kde.plasma.icontasks') {      // 맨 앞에 소노곤 AI
+            widget.currentConfigGroup = ['General'];
+            const now = String(widget.readConfig('launchers', '')).split(',').filter(x => x);
+            widget.writeConfig('launchers', ['applications:sonogon-ai.desktop', ...now]);
+        }
         if (widget.type === 'org.kde.plasma.digitalclock') {
             widget.currentConfigGroup = ['Appearance'];
             widget.writeConfig('dateDisplayFormat', 2);        // 시각 아래에 날짜

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sonogon AI
+Name[ko]=소노곤 AI
+Comment[ko]=말 한 줄로 컴퓨터를 다루고 AI에게 물어보기
+Keywords=ai;인공지능;비서;질문;챗봇;assistant;
+Icon=sonogon-ai
+Exec=/usr/lib/sonogon/ai
+Terminal=false
+Categories=Utility;
+X-KDE-Shortcuts=Meta+A

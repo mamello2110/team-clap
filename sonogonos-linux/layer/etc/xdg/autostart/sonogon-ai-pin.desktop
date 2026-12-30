@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Sonogon AI
+Exec=/usr/lib/sonogon/ai --pin
+NoDisplay=true
+OnlyShowIn=KDE;

@@ -9,7 +9,7 @@ update-alternatives --install /usr/share/plymouth/themes/default.plymouth defaul
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/sonogon/sonogon.plymouth >/dev/null
 
 # 이름 (패키지 도구가 쓰는 항목은 그대로 둠)
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="SonogonOS 2.1 (Ubuntu 26.04 LTS)"/' /usr/lib/os-release
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="SonogonOS 2.2 (Ubuntu 26.04 LTS)"/' /usr/lib/os-release
 printf 'SonogonOS \\n \\l\n\n' > /etc/issue
 
 # 원래 배포판의 바탕화면 바로가기와 라이브 세션 항목을 숨김

@@ -65,6 +65,8 @@ BACK = ('<rect x="4" y="4" width="40" height="40" rx="8" fill="#2F6FDE"/><path d
 put('icons/hicolor/scalable/apps/sonogon.svg', svg(48, 48, MARK))
 put('icons/hicolor/scalable/apps/sonogon-back.svg', svg(48, 48, BACK))
 # 어두운/밝은 작업 표시줄 어디서나 보이도록 흰 네모에 옅은 테두리
+SPARK = lambda x, y, r: f'M{x} {y - r}Q{x} {y} {x + r} {y}Q{x} {y} {x} {y + r}Q{x} {y} {x - r} {y}Q{x} {y} {x} {y - r}z'
+put('icons/hicolor/scalable/apps/sonogon-ai.svg', svg(48, 48, f'<rect x="3" y="3" width="42" height="42" rx="11" fill="#E85022"/><path d="{SPARK(21, 26, 13)}{SPARK(34, 14, 7)}" fill="#fff"/>'))
 put('sonogon/start.svg', svg(82, 48, MARK + '<rect x="50" y="9" width="30" height="30" rx="7.5" fill="#8C8C8C"/>' + badge(51, 10, 28, '#FFFFFF', '#1B1B1B')))
 
 # 배경화면: 가운데 이름과 네모 S, 오른쪽 아래 동심원

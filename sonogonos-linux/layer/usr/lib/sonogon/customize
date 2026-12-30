@@ -244,6 +244,11 @@ class Taskbar(QWidget):
 
 # ---------------------------------------------------------------- 위젯
 
+def add_widget(plugin, w, h):
+    shell(f'''const d = desktops()[0], g = screenGeometry(d.screen), n = d.widgets().length, rows = Math.max(1, Math.floor((g.height - 80) / 360));
+        d.addWidget({json.dumps(plugin)}, Math.max(20, g.width - 380 * (Math.floor(n / rows) + 1)), 20 + 360 * (n % rows), {w}, {h});''')
+
+
 class Widgets(QWidget):
     def __init__(self):
         super().__init__()
@@ -273,8 +278,7 @@ class Widgets(QWidget):
         self.read()
 
     def add(self, plugin, w, h):
-        attempt(lambda: shell(f'''const d = desktops()[0], g = screenGeometry(d.screen), n = d.widgets().length, rows = Math.max(1, Math.floor((g.height - 80) / 360));
-            d.addWidget({json.dumps(plugin)}, Math.max(20, g.width - 380 * (Math.floor(n / rows) + 1)), 20 + 360 * (n % rows), {w}, {h});'''))
+        attempt(lambda: add_widget(plugin, w, h))
         self.read()
 
     def remove(self):
