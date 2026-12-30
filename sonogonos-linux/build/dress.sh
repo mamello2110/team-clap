@@ -76,7 +76,12 @@ fi
 
 # 업데이트 알림은 우리 것(소프트웨어 업데이트)만. 우분투의 보안 업데이트는 unattended-upgrades가 뒤에서 조용히 함
 f=/etc/xdg/autostart/org.kde.discover.notifier.desktop
-if [ -e $f ]; then divert $f; printf '[Desktop Entry]\nType=Application\nName=Discover\nHidden=true\n' > $f; fi
+# (원래 파일을 같은 폴더에 두면 이름이 달라도 켜지므로 다른 곳으로 옮김)
+if dpkg-divert --list $f | grep -q original; then rm -f $f; dpkg-divert --quiet --local --rename --remove $f; fi
+if [ -e $f ]; then
+    dpkg-divert --list $f | grep -q . || dpkg-divert --quiet --local --rename --divert /usr/share/sonogon/discover.notifier.desktop --add $f
+    printf '[Desktop Entry]\nType=Application\nName=Discover\nHidden=true\n' > $f
+fi
 
 # 서비스
 systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sonogon-update-good.service sddm.service 2>/dev/null
