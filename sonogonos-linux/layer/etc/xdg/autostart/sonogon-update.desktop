@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Sonogon Update
+Exec=/usr/lib/sonogon/update --watch
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

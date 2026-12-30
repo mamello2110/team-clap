@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>SonogonOS</vendor>
+  <!-- 도구가 정해진 사이트의 확인된 파일만 받으므로 묻지 않음 -->
+  <action id="org.sonogon.update">
+    <description>Update SonogonOS</description>
+    <description xml:lang="ko">SonogonOS 업데이트</description>
+    <message>Authentication is required to update SonogonOS</message>
+    <message xml:lang="ko">업데이트하려면 확인이 필요합니다</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/sonogon/update-system</annotate>
+  </action>
+</policyconfig>

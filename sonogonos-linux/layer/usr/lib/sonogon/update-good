@@ -1,0 +1,8 @@
+#!/bin/sh
+# 바탕화면이 30초 동안 떠 있으면 새 버전이 잘 켜진 것으로 봄. 표시가 없으면 boot/init이 세 번째 뒤에 이전 버전으로 되돌림
+n=0
+while [ $n -lt 6 ]; do
+    sleep 5
+    if pgrep -x -u 1000 plasmashell >/dev/null; then n=$((n + 1)); else n=0; fi
+done
+cd /run/sonogon/data/update && : > good && rm -f tries next failed && sync

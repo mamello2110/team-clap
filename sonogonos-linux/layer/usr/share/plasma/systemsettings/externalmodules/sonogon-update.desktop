@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+Icon=system-software-update
+Exec=/usr/lib/sonogon/update
+Categories=Qt;KDE;X-KDE-settings-system;
+X-KDE-ServiceTypes=SystemSettingsExternalApp
+X-KDE-System-Settings-Parent-Category=system-administration
+X-KDE-Weight=1
+X-KDE-Keywords=update,upgrade
+X-KDE-Keywords[ko]=업데이트,새 버전,소프트웨어
+Name=Software Update
+Name[ko]=소프트웨어 업데이트
+Comment=Find and install a new version of SonogonOS
+Comment[ko]=SonogonOS의 새 버전을 찾아 설치하기

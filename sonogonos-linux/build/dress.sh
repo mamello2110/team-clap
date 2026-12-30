@@ -11,22 +11,23 @@ update-alternatives --set default.plymouth /usr/share/plymouth/themes/sonogon/so
 # 이름: 다른 회사의 상표를 쓰지 않음. 원래 파일은 옆으로 옮겨서 업데이트가 와도 우리 이름이 남게 함
 divert() { dpkg-divert --list "$1" | grep -q . || dpkg-divert --quiet --local --rename --divert "$1.original" --add "$1"; }
 for f in /usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net /etc/legal /etc/xdg/kicker-extra-favoritesrc /etc/xdg/kcm-about-distrorc; do divert $f; done
-cat > /usr/lib/os-release <<'EOF'
-PRETTY_NAME="SonogonOS 2.4"
+read -r _ V < /usr/lib/sonogon/release               # 버전은 이 파일 한 곳에서 정함
+cat > /usr/lib/os-release <<EOF
+PRETTY_NAME="SonogonOS $V"
 NAME="SonogonOS"
-VERSION_ID="2.4"
-VERSION="2.4"
+VERSION_ID="$V"
+VERSION="$V"
 VERSION_CODENAME=resolute
 ID=sonogonos
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=resolute
 LOGO=sonogon
 EOF
-printf 'DISTRIB_ID=SonogonOS\nDISTRIB_RELEASE=2.4\nDISTRIB_CODENAME=resolute\nDISTRIB_DESCRIPTION="SonogonOS 2.4"\n' > /etc/lsb-release
+printf 'DISTRIB_ID=SonogonOS\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=resolute\nDISTRIB_DESCRIPTION="SonogonOS %s"\n' "$V" "$V" > /etc/lsb-release
 printf 'SonogonOS \\n \\l\n\n' > /etc/issue; echo SonogonOS > /etc/issue.net
 printf '\n각 프로그램의 라이선스는 /usr/share/doc/*/copyright 에 있습니다. 보증은 없습니다.\n\n' > /etc/legal
 mv /etc/xdg/kicker-extra-favoritesrc.sonogon /etc/xdg/kicker-extra-favoritesrc
-cp /tmp/kcm-about-distrorc /etc/xdg/kcm-about-distrorc
+sed "s/^Version=.*/Version=$V/" /tmp/kcm-about-distrorc > /etc/xdg/kcm-about-distrorc
 chmod -x /etc/update-motd.d/{10-help-text,50-motd-news,91-contract-ua-esm-status,91-release-upgrade,95-hwe-eol} 2>/dev/null || true
 # 자동 보안 업데이트는 배포판 이름으로 저장소를 고르므로, 바뀐 이름 대신 저장소의 이름을 바로 적음
 sed -i 's/\${distro_id}/Ubuntu/g' /etc/apt/apt.conf.d/50unattended-upgrades
@@ -74,7 +75,7 @@ if ! dpkg-divert --list $lock | grep -q .; then
 fi
 
 # 서비스
-systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sddm.service 2>/dev/null
+systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sonogon-update-good.service sddm.service 2>/dev/null
 systemctl --root=/ mask apport.service whoopsie.service fwupd-refresh.timer motd-news.timer snapd.service systemd-networkd-wait-online.service 2>/dev/null
 # 프로그램이 멈췄을 때 뜨는 개발자용 창(충돌 관리자)을 끔
 systemctl --root=/ --global mask drkonqi-coredump-launcher.socket drkonqi-coredump-pickup.service drkonqi-sentry-postman.path drkonqi-sentry-postman.timer 2>/dev/null

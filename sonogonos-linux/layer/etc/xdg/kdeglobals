@@ -26,3 +26,4 @@ activeFont=Noto Sans CJK KR,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [KDE Control Module Restrictions]
 kcm_screenlocker=false
+kcm_updates=false

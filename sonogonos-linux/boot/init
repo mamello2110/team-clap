@@ -75,6 +75,9 @@ disk=$(readlink -f /dev/disk/by-partlabel/sonogon-base)
 say "가상 디스크 $disk"
 fi
 
+# 층에 적힌 버전 번호 (2.5 = 20500)
+number() { n=; read -r n rest 2>/dev/null < "$1/usr/lib/sonogon/release"; case $n in ''|*[!0-9]*) echo 0 ;; *) echo "$n" ;; esac; }
+
 # 2. 시스템 (읽기 전용 두 겹)
 for part in base layer; do
     if [ "$where" = vm ]; then
@@ -86,6 +89,7 @@ for part in base layer; do
     loop=$(losetup --find --show --read-only --direct-io=on "$file" || losetup --find --show --read-only "$file") || fail msg-files "$file loop 실패"
     mount -t squashfs -o ro,noatime "$loop" $S/$part || fail msg-files "$file 이 손상됨"
 done
+installed=$(number $S/layer)
 
 # 3. 저장 공간: data.img의 자리에만 직접 씀. 확인이 안 되면 메모리를 씀 (끄면 사라짐)
 save_vm() {                                          # 저장용 디스크: 이미 우리 것이거나, 앞 1MB가 모두 비어 있는 다른 디스크
@@ -131,7 +135,7 @@ save() {
     # 설정의 '컴퓨터 초기화'가 남긴 표시: 저장한 것을 모두 지움. 표시는 맨 끝에 지우므로 도중에 꺼져도 다음에 이어서 지움
     if [ -e $S/data/reset-request ]; then
         say "초기화"
-        if find $S/data -mindepth 1 -maxdepth 1 ! -name reset-request ! -name lost+found -exec rm -rf {} + && [ ! -e $S/data/upper ]; then
+        if find $S/data -mindepth 1 -maxdepth 1 ! -name reset-request ! -name update ! -name lost+found -exec rm -rf {} + && [ ! -e $S/data/upper ]; then
             sync; rm -f $S/data/reset-request
         else
             umount $S/data && mkfs.ext4 -q -F -m 0 -L sonogon-data -E nodiscard $dev && mount -t ext4 -o rw,noatime $dev $S/data || return 1
@@ -147,6 +151,35 @@ if ! save; then
     mount -t tmpfs -o mode=0755,size=60% tmpfs $S/data
     mkdir -p $S/data/upper $S/data/work
     : > $S/not-saved
+fi
+
+# 3-2. 인터넷으로 받은 업데이트(저장 공간의 update/)가 설치된 것보다 새것이면 그것을 씀.
+#      세 번 켜도 바탕화면까지 가지 못하면(good 표시가 없으면) 버리고 이전 것으로 돌아감. good은 sonogon-update-good.service가 남김
+echo 1 > $S/boot                                     # 이 시동 파일의 세대. 업데이트가 더 새것을 요구하면 SonogonOS.exe로 해야 함
+U=$S/data/update
+if [ -f $U/sonogon.squashfs ] && [ ! -e $U/good ]; then
+    tries=0; read -r tries 2>/dev/null < $U/tries; case $tries in ''|*[!0-9]*) tries=0 ;; esac
+    if [ $tries -ge 3 ]; then
+        say "새 버전이 켜지지 않아 이전으로 돌아감"
+        rm -f $U/sonogon.squashfs $U/tries
+        [ -f $U/next ] && mv -f $U/next $U/failed
+        [ -f $U/old.squashfs ] && mv -f $U/old.squashfs $U/sonogon.squashfs && : > $U/good
+        sync
+    else
+        echo $((tries + 1)) > $U/tries; sync
+    fi
+fi
+if [ -f $U/sonogon.squashfs ]; then
+    mkdir -p $S/new-layer
+    loop=$(losetup --find --show --read-only $U/sonogon.squashfs) && mount -t squashfs -o ro,noatime "$loop" $S/new-layer 2>/dev/null
+    if [ "$(number $S/new-layer)" -gt "$installed" ]; then
+        say "업데이트 $(number $S/new-layer)"
+        umount $S/layer; mount --move $S/new-layer $S/layer || fail msg-files "업데이트를 붙이지 못함"
+    else
+        umount $S/new-layer 2>/dev/null; losetup -d "$loop" 2>/dev/null
+        rm -f $U/sonogon.squashfs $U/old.squashfs $U/good $U/tries $U/next        # SonogonOS.exe로 더 새것을 깔았거나 손상됨
+    fi
+    rmdir $S/new-layer 2>/dev/null
 fi
 
 # 4. 겹쳐서 하나로

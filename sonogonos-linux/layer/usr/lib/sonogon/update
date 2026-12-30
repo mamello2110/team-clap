@@ -1,0 +1,195 @@
+#!/usr/bin/python3
+"""소프트웨어 업데이트: 업데이트 사이트에서 새 버전을 찾아 받고, 다시 시작해서 적용합니다.
+--watch: 로그인한 뒤와 여섯 시간마다 조용히 확인하고, 새 버전이 있으면 알림을 띄움"""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+SITE = open('/usr/lib/sonogon/update-site').read().strip().rstrip('/') + '/'
+NUMBER, VERSION = open('/usr/lib/sonogon/release').read().split()[:2]
+HOME = '/run/sonogon/data/update/'
+SEEN = os.path.expanduser('~/.cache/sonogon-update')
+
+
+def latest():
+    with urllib.request.urlopen(urllib.request.Request(SITE + 'latest.json', headers={'User-Agent': 'SonogonOS', 'Cache-Control': 'no-cache'}), timeout=20) as r:
+        info = json.loads(r.read(100000))
+    info['number'], info['version'] = int(info['number']), str(info['version'])[:20]
+    info['notes'] = [str(n)[:200] for n in info.get('notes', [])][:12]
+    return info
+
+
+def waiting():
+    """이미 받아 두어서 다시 시작만 하면 되는 버전 번호"""
+    try:
+        with open(HOME + 'next') as f:
+            n = int(f.read())
+        return n if n > int(NUMBER) and os.path.exists(HOME + 'sonogon.squashfs') else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def failed():
+    try:
+        with open(HOME + 'failed') as f:
+            return int(f.read())
+    except (OSError, ValueError):
+        return 0
+
+
+def watch():
+    time.sleep(60)
+    while True:
+        wait = 6 * 3600
+        try:
+            info = latest()
+            seen = open(SEEN).read() if os.path.exists(SEEN) else ''
+            today = f'{info["number"]} {time.strftime("%F")}'                    # 같은 버전은 하루에 한 번만 알림
+            if info['number'] > int(NUMBER) and info['number'] not in (failed(), waiting()) and seen != today:
+                os.makedirs(os.path.dirname(SEEN), exist_ok=True)
+                with open(SEEN, 'w') as f:
+                    f.write(today)
+                r = subprocess.run(['notify-send', '--app-name=소프트웨어 업데이트', '--icon=system-software-update', '--urgency=critical', '--action=go=업데이트하기', '--action=later=나중에',
+                                    '업데이트를 찾았어요', f'SonogonOS {info["version"]} 버전이 나왔습니다.'], capture_output=True, text=True, timeout=wait)
+                if r.stdout.strip() == 'go':
+                    subprocess.Popen(['/usr/lib/sonogon/update', '--go'], start_new_session=True)
+        except subprocess.TimeoutExpired:
+            pass
+        except Exception as e:
+            print('업데이트 확인:', e, file=sys.stderr)
+            wait = 1800                                  # 인터넷이 아직 없을 때
+        time.sleep(wait)
+
+
+def window(go):
+    from PyQt6.QtCore import QProcess, QThread, pyqtSignal
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
+
+    class Look(QThread):
+        done = pyqtSignal(object)
+
+        def run(self):
+            try:
+                self.done.emit(latest())
+            except Exception as e:
+                print('업데이트 확인:', e, file=sys.stderr)
+                self.done.emit(None)
+
+    class Window(QWidget):
+        def __init__(self):
+            super().__init__()
+            self.setWindowTitle('소프트웨어 업데이트')
+            self.setFixedWidth(500)
+            page = QVBoxLayout(self)
+            page.setContentsMargins(26, 24, 26, 24)
+            page.setSpacing(14)
+            self.head = QLabel()
+            f = self.head.font()
+            f.setBold(True)
+            f.setPointSize(f.pointSize() + 4)
+            self.head.setFont(f)
+            self.text = QLabel()
+            self.bar = QProgressBar()
+            self.bar.hide()
+            for w in (self.head, self.text):
+                w.setWordWrap(True)
+            for w in (self.head, self.text, self.bar):
+                page.addWidget(w)
+            row = QHBoxLayout()
+            now = QLabel(f'지금 버전 {VERSION}')
+            now.setEnabled(False)
+            row.addWidget(now, 1)
+            self.button = QPushButton()
+            self.button.setMinimumSize(130, 38)
+            self.button.clicked.connect(lambda: self.act())
+            row.addWidget(self.button)
+            page.addLayout(row)
+            self.go, self.work = go, None
+            if waiting():
+                self.ready()
+            else:
+                self.check()
+
+        def show_state(self, head, text='', button=None, act=None):
+            self.head.setText(head)
+            self.text.setText(text)
+            self.text.setVisible(bool(text))
+            self.button.setVisible(bool(button))
+            self.button.setText(button or '')
+            self.act = act
+            self.adjustSize()
+
+        def check(self):
+            self.show_state('업데이트를 찾는 중입니다…')
+            self.look = Look()
+            self.look.done.connect(self.found)
+            self.look.start()
+
+        def found(self, info):
+            if info is None:
+                self.show_state('업데이트를 확인하지 못했습니다', '인터넷에 연결되어 있는지 확인해 주세요.', '다시 확인', self.check)
+            elif info['number'] <= int(NUMBER):
+                self.show_state('최신 버전입니다', '', '다시 확인', self.check)
+            else:
+                notes = '\n'.join('• ' + n for n in info['notes'])
+                if info['number'] == failed():
+                    notes = '지난번에 이 버전이 제대로 켜지지 않아 이전 버전으로 돌아왔습니다. 다음 버전을 기다리는 것이 좋습니다.\n\n' + notes
+                    self.go = False
+                self.info = info
+                self.show_state(f'업데이트를 찾았어요: SonogonOS {info["version"]}', f'{notes}\n\n약 {max(1, int(info.get("size", 0)) >> 20)}MB를 받습니다. 저장한 파일과 앱은 그대로 있습니다.'.strip(), '업데이트하기', self.start)
+                if self.go:
+                    self.go = False
+                    self.start()
+
+        def start(self):
+            self.show_state(f'SonogonOS {self.info["version"]} 버전을 받는 중입니다', '받는 동안 다른 일을 하셔도 됩니다. 창은 닫지 마세요.')
+            self.bar.setValue(0)
+            self.bar.show()
+            self.work = QProcess(self)
+            self.work.readyReadStandardOutput.connect(self.step)
+            self.work.finished.connect(self.finished_work)
+            self.work.start('pkexec', ['/usr/lib/sonogon/update-system', 'get'])
+
+        def step(self):
+            lines = bytes(self.work.readAllStandardOutput()).decode(errors='replace').split()
+            if lines and lines[-1].isdigit():
+                self.bar.setValue(int(lines[-1]))
+
+        def finished_work(self, code, _):
+            self.work = None
+            self.bar.hide()
+            if code == 0:
+                return self.ready()
+            if code == 2:
+                return self.show_state('최신 버전입니다', '', '다시 확인', self.check)
+            if code == 6:
+                return self.show_state('이번 업데이트는 윈도우에서 해야 합니다', '윈도우에서 새 SonogonOS.exe를 받아 "고치기 또는 업데이트"를 눌러 주세요.')
+            self.show_state('업데이트하지 못했습니다', {3: '받는 도중에 인터넷이 끊겼습니다.', 4: '받은 파일이 올바르지 않아 쓰지 않았습니다. 잠시 뒤에 다시 해 주세요.', 5: '저장 공간이 부족하거나 열려 있지 않습니다.'}.get(code, '다시 해 주세요.') + ' 지금 쓰는 버전은 그대로입니다.', '다시 하기', self.check)
+
+        def ready(self):
+            self.show_state('다시 시작하면 업데이트됩니다', '하던 일을 저장한 다음 눌러 주세요. 나중에 컴퓨터를 켤 때 적용해도 됩니다.', '다시 시작', self.restart)
+            self.raise_()
+
+        def restart(self):
+            self.show_state('다시 시작하는 중입니다…')
+            QProcess.startDetached('pkexec', ['/usr/lib/sonogon/update-system', 'restart'])
+
+        def closeEvent(self, e):
+            if self.work:
+                e.ignore()
+
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('소프트웨어 업데이트')
+    app.setDesktopFileName('sonogon-update')
+    app.setWindowIcon(QIcon.fromTheme('system-software-update'))
+    w = Window()
+    w.show()
+    return app.exec()
+
+
+if __name__ == '__main__':
+    sys.exit(watch() if '--watch' in sys.argv else window('--go' in sys.argv))

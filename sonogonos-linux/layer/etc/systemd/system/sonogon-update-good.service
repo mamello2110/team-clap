@@ -1,0 +1,12 @@
+[Unit]
+Description=새 버전이 잘 켜졌다고 표시
+ConditionPathExists=/run/sonogon/data/update/sonogon.squashfs
+ConditionPathExists=!/run/sonogon/data/update/good
+After=graphical.target
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/sonogon/update-good
+
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,145 @@
+#!/usr/bin/python3 -I
+"""SonogonOS 업데이트를 받는 관리자 도구. '소프트웨어 업데이트' 창이 pkexec로 실행합니다.
+  update-system get       정해진 사이트에서 새 버전을 받아 확인하고 저장 공간에 넣음. 다음에 켤 때 boot/init이 씀
+  update-system restart   SonogonOS로 다시 시작
+주소는 부른 쪽이 정할 수 없고 /usr/lib/sonogon/update-site에 적힌 HTTPS 사이트만 씁니다.
+표준 출력: 받은 비율(0~100)을 한 줄씩.   끝 번호: 0 됨, 2 새것이 없음, 3 인터넷, 4 파일이 올바르지 않음, 5 저장 공간, 6 EXE로 해야 함"""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+DATA = '/run/sonogon/data'
+HOME = DATA + '/update'
+VARS = '/sys/firmware/efi/efivars/%s-8be4df61-93ca-11d2-aa0d-00e098032b8c'
+
+
+class Stop(Exception):
+    pass
+
+
+class HttpsOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith('https://'):
+            raise Stop(4)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch(url):
+    if not url.startswith('https://'):
+        raise Stop(4)
+    return urllib.request.build_opener(HttpsOnly).open(urllib.request.Request(url, headers={'User-Agent': 'SonogonOS', 'Cache-Control': 'no-cache'}), timeout=30)
+
+
+def number():
+    with open('/usr/lib/sonogon/release') as f:
+        return int(f.read().split()[0])
+
+
+def site():
+    with open('/usr/lib/sonogon/update-site') as f:
+        return f.read().strip().rstrip('/') + '/'
+
+
+def latest():
+    with fetch(site() + 'latest.json') as r:
+        info = json.loads(r.read(100000))
+    if not (isinstance(info['number'], int) and isinstance(info['boot'], int) and isinstance(info['size'], int) and 0 < info['size'] < 1 << 30
+            and re.fullmatch(r'sonogon-[0-9.]+\.squashfs', info['file']) and re.fullmatch(r'[0-9a-f]{64}', info['sha256'])):
+        raise Stop(4)
+    return info
+
+
+def get():
+    info = latest()
+    if info['number'] <= number():
+        return 2
+    with open('/run/sonogon/boot') as f:
+        if info['boot'] > int(f.read()):
+            return 6
+    if os.path.exists('/run/sonogon/not-saved') or not os.path.ismount(DATA):
+        return 5
+    os.makedirs(HOME, mode=0o755, exist_ok=True)
+    if shutil.disk_usage(HOME).free < info['size'] + (200 << 20):
+        return 5
+    part, now = HOME + '/new.part', HOME + '/sonogon.squashfs'
+    digest, done, shown = hashlib.sha256(), 0, -1
+    try:
+        with fetch(site() + info['file']) as r, open(part, 'wb') as f:
+            while done <= info['size']:
+                block = r.read(1 << 18)
+                if not block:
+                    break
+                f.write(block)
+                digest.update(block)
+                done += len(block)
+                if done * 100 // info['size'] != shown:
+                    shown = min(done * 100 // info['size'], 100)
+                    print(shown, flush=True)
+            f.flush()
+            os.fsync(f.fileno())
+        if done != info['size'] or digest.hexdigest() != info['sha256']:
+            return 4
+        # 정말로 그 버전의 시스템 층인지 (잘못 올린 파일을 막음)
+        inside = subprocess.run(['/usr/bin/unsquashfs', '-cat', part, 'usr/lib/sonogon/release'], capture_output=True, timeout=60)
+        if inside.returncode or inside.stdout.split()[:1] != [str(info['number']).encode()]:
+            return 4
+        # 지금 잘 되는 것을 이전 버전으로 남기고 바꿈. 도중에 꺼져도 boot/init이 알아볼 수 있는 차례로
+        good = os.path.exists(HOME + '/good')
+        with open(HOME + '/next', 'w') as f:
+            f.write(str(info['number']))
+        if os.path.exists(now) and good:
+            os.replace(now, HOME + '/old.squashfs')
+        for name in ('good', 'tries', 'failed'):
+            if os.path.exists(f'{HOME}/{name}'):
+                os.remove(f'{HOME}/{name}')
+        os.replace(part, now)
+        os.sync()
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+    return 0
+
+
+def restart():
+    try:                                                 # PC는 그냥 다시 켜면 윈도우로 가므로, 다음 한 번은 지금 켜진 항목(SonogonOS)으로
+        with open(VARS % 'BootCurrent', 'rb') as f:
+            now = f.read()[4:6]
+        if len(now) == 2:
+            with open(VARS % 'BootNext', 'wb', buffering=0) as f:
+                f.write(b'\x07\0\0\0' + now)
+    except OSError:
+        pass
+    return subprocess.run(['/usr/bin/systemctl', 'reboot']).returncode
+
+
+def main():
+    if sys.argv[1:] == ['restart']:
+        return restart()
+    if sys.argv[1:] != ['get']:
+        return 1
+    with open('/run/sonogon-update.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            return get()
+        except Stop as e:
+            return e.args[0]
+        except (KeyError, TypeError, ValueError) as e:
+            print(e, file=sys.stderr)
+            return 4
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            print(e, file=sys.stderr)
+            return 3
+        except OSError as e:
+            print(e, file=sys.stderr)
+            return 5
+
+
+if __name__ == '__main__':
+    sys.exit(main())
