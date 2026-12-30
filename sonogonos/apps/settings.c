@@ -13,6 +13,8 @@ static void buttons(struct button *b)
 {
     b[0] = (struct button){ { 24, 172, 84, 32 }, "가운데", theme.taskbar_left ? BTN_NORMAL : BTN_ON };
     b[1] = (struct button){ { 114, 172, 84, 32 }, "왼쪽", theme.taskbar_left ? BTN_ON : BTN_NORMAL };
+    b[2] = (struct button){ { 238, 172, 78, 32 }, "켜기", theme.still ? BTN_NORMAL : BTN_ON };
+    b[3] = (struct button){ { 322, 172, 78, 32 }, "끄기", theme.still ? BTN_ON : BTN_NORMAL };
 }
 
 static void row(int y, const char *name, const char *value, int width)
@@ -24,7 +26,7 @@ static void row(int y, const char *name, const char *value, int width)
 static void draw(struct window *w)
 {
     struct settings *s = w->state;
-    struct button b[2];
+    struct button b[4];
     char t[64];
     gfx_fill(0, 0, w->w, w->h, WHITE);
     gfx_text(24, 22, "강조 색", FONT_BOLD, INK);
@@ -40,12 +42,13 @@ static void draw(struct window *w)
         gfx_text_center(r.x, r.y + 42, r.w, 20, accents[i].name, FONT_UI, INK);
     }
     gfx_text(24, 142, "작업표시줄 아이콘 위치", FONT_BOLD, INK);
+    gfx_text(238, 142, "동작 애니메이션", FONT_BOLD, INK);
     buttons(b);
-    ui_buttons(w, b, 2);
+    ui_buttons(w, b, 4);
 
     gfx_fill(24, 226, w->w - 48, 1, LINE);
     gfx_text(24, 244, "시스템 정보", FONT_BOLD, INK);
-    row(274, "버전", "SonogonOS 1.0", w->w);
+    row(274, "버전", "SonogonOS 1.1", w->w);
     row(300, "CPU", s->cpu, w->w);
     fmt(t, sizeof t, "%dMB 중 %dMB 사용", (int)(mem_total_kb / 1024), (int)(mem_used_kb() / 1024));
     row(326, "메모리", t, w->w);
@@ -61,10 +64,11 @@ static void draw(struct window *w)
 static void event(struct window *w, const struct event *e)
 {
     struct settings *s = w->state;
-    struct button b[2];
+    struct button b[4];
     buttons(b);
-    int hit = ui_buttons_event(w, b, 2, e);
-    if (hit >= 0) theme.taskbar_left = hit, wm_theme_changed();
+    int hit = ui_buttons_event(w, b, 4, e);
+    if (hit == 0 || hit == 1) theme.taskbar_left = hit, wm_theme_changed();
+    if (hit >= 2) theme.still = hit == 3, wm_redraw(w);
     if (e->type == EV_TICK && ticks_ms / 1000 != s->shown) {
         s->shown = ticks_ms / 1000;
         wm_redraw_part(w, 124, 326, w->w - 124, 76);

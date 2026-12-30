@@ -10,7 +10,9 @@ enum { MAX_R = 24, SHADOW = 22, LINE_MAX = 4096 };
 
 int gfx_w, gfx_h;
 static u32 *back, *paper;
-static rect clip;                                    // 화면 좌표
+static u32 *out;                                     // 지금 그리는 곳. 화면 좌표 (x, y)는 out[y * out_w + x]
+static int out_w;
+static rect bounds, clip;                            // 화면 좌표
 static int ox, oy;
 
 static u8 round_cov[MAX_R + 1][MAX_R][MAX_R];        // 둥근 모서리의 픽셀별 진하기
@@ -66,17 +68,25 @@ bool gfx_resize(int w, int h)
     paper = p;
     gfx_w = w;
     gfx_h = h;
-    gfx_unclip();
+    gfx_target(NULL, clip);
     return true;
 }
 
 void gfx_view(rect c, int x, int y)
 {
-    clip = rect_and(c, (rect){ 0, 0, gfx_w, gfx_h });
+    clip = rect_and(c, bounds);
     ox = x;
     oy = y;
 }
-void gfx_unclip(void) { gfx_view((rect){ 0, 0, gfx_w, gfx_h }, 0, 0); }
+void gfx_unclip(void) { gfx_view(bounds, 0, 0); }
+
+void gfx_target(u32 *px, rect area)
+{
+    bounds = px ? area : (rect){ 0, 0, gfx_w, gfx_h };
+    out_w = bounds.w;
+    out = (px ? px : back) - (bounds.y * out_w + bounds.x);
+    gfx_unclip();
+}
 
 rect gfx_push_clip(int x, int y, int w, int h)
 {
@@ -101,7 +111,7 @@ u32 gfx_mix(u32 d, u32 s, u32 a) { return mix(d, s, a); }
 static inline void put(int x, int y, u32 color, u32 a)    // 화면 좌표, 범위 검사 포함
 {
     if (x < clip.x || y < clip.y || x >= clip.x + clip.w || y >= clip.y + clip.h) return;
-    u32 *p = back + y * gfx_w + x;
+    u32 *p = out + y * out_w + x;
     *p = a >= 256 ? color : mix(*p, color, a);
 }
 
@@ -109,7 +119,7 @@ void gfx_blend(int x, int y, int w, int h, u32 color, u32 a)
 {
     rect r = rect_and(clip, (rect){ x + ox, y + oy, w, h });
     for (int j = 0; j < r.h; j++) {
-        u32 *p = back + (r.y + j) * gfx_w + r.x;
+        u32 *p = out + (r.y + j) * out_w + r.x;
         if (a >= 256) for (int i = 0; i < r.w; i++) p[i] = color;
         else for (int i = 0; i < r.w; i++) p[i] = mix(p[i], color, a);
     }
@@ -189,7 +199,7 @@ void gfx_pixels(int x, int y, int w, int h, const u32 *px)
 {
     rect r = rect_and(clip, (rect){ x + ox, y + oy, w, h });
     for (int j = 0; j < r.h; j++)
-        memcpy(back + (r.y + j) * gfx_w + r.x, px + (r.y + j - y - oy) * w + r.x - x - ox, r.w * 4);
+        memcpy(out + (r.y + j) * out_w + r.x, px + (r.y + j - y - oy) * w + r.x - x - ox, r.w * 4);
 }
 
 // ---------------------------------------------------------------- 글자
@@ -277,18 +287,40 @@ void gfx_text_center(int x, int y, int w, int h, const char *s, int font, u32 co
 
 // ---------------------------------------------------------------- 창 효과
 
-void gfx_shadow(rect w)
+void gfx_shadow(rect w, u32 alpha)
 {
     rect s = { w.x, w.y + 7, w.w, w.h };
     rect all = rect_and(clip, (rect){ s.x - SHADOW, s.y - SHADOW, s.w + 2 * SHADOW, s.h + 2 * SHADOW });
+    int round = alpha < 256 ? 0 : CORNER;            // 비치는 창 아래에는 그림자가 보이지 않게
     for (int y = all.y; y < all.y + all.h; y++) {
         int dy = y < s.y ? s.y - y : y >= s.y + s.h ? y - (s.y + s.h - 1) : 0;
-        bool beside = y >= w.y + CORNER && y < w.y + w.h - CORNER;
+        bool beside = y >= w.y + round && y < w.y + w.h - round;
         for (int x = all.x; x < all.x + all.w; x++) {
             if (beside && x >= w.x && x < w.x + w.w) { x = w.x + w.w - 1; continue; }
             int dx = x < s.x ? s.x - x : x >= s.x + s.w ? x - (s.x + s.w - 1) : 0;
-            u32 a = shadow_a[dy][dx];
-            if (a) back[y * gfx_w + x] = mix(back[y * gfx_w + x], 0, a);
+            u32 a = shadow_a[dy][dx] * alpha >> 8, *p = out + y * out_w + x;
+            if (a) *p = mix(*p, 0, a);
+        }
+    }
+}
+
+void gfx_layer(const u32 *px, int w, int h, rect to, int r, u32 alpha)
+{
+    if (to.w < 1 || to.h < 1) return;
+    rect d = rect_and(clip, to);
+    int step_x = (w << 16) / to.w, step_y = (h << 16) / to.h;
+    r = iclamp(r, 0, imin(MAX_R, imin(to.w, to.h) / 2));
+    for (int y = d.y; y < d.y + d.h; y++) {
+        int v = imax(0, (y - to.y) * step_y + (step_y - 65536) / 2), top = v >> 16, fy = v >> 8 & 255;
+        const u32 *a = px + top * w, *b = top + 1 < h ? a + w : a;
+        int edge_y = imin(y - to.y, to.y + to.h - 1 - y);
+        u32 *p = out + y * out_w + d.x;
+        for (int x = d.x; x < d.x + d.w; x++, p++) {
+            int u = imax(0, (x - to.x) * step_x + (step_x - 65536) / 2), i = u >> 16, k = i + 1 < w ? i + 1 : i, fx = u >> 8 & 255;
+            u32 c = fx | fy ? mix(mix(a[i], a[k], fx), mix(b[i], b[k], fx), fy) : a[i], show = alpha;
+            int edge_x = imin(x - to.x, to.x + to.w - 1 - x);
+            if (edge_y < r && edge_x < r) show = up256(round_cov[r][edge_y][edge_x]) * alpha >> 8;
+            *p = show >= 256 ? c : mix(*p, c, show);
         }
     }
 }
@@ -302,7 +334,7 @@ static void corners(rect r, bool save, u32 border)
             for (int i = 0; i < CORNER; i++) {
                 int x = c & 1 ? r.x + r.w - 1 - i : r.x + i, y = c & 2 ? r.y + r.h - 1 - j : r.y + j;
                 if (x < clip.x || y < clip.y || x >= clip.x + clip.w || y >= clip.y + clip.h) continue;
-                u32 *p = back + y * gfx_w + x, *kept = &corner_px[c][j * CORNER + i];
+                u32 *p = out + y * out_w + x, *kept = &corner_px[c][j * CORNER + i];
                 if (save) { *kept = *p; continue; }
                 u32 inside = i && j ? round_cov[CORNER - 1][j - 1][i - 1] : 0;   // 테두리 안쪽
                 *p = mix(*kept, mix(border, *p, up256(inside)), up256(round_cov[CORNER][j][i]));
@@ -316,7 +348,7 @@ void gfx_corners_round(rect r, u32 border) { corners(r, false, border); }
 void gfx_wallpaper_make(u32 accent)
 {
     static const struct { int r, a; } rings[] = { { 50, 40 }, { 35, 90 }, { 20, 256 } };   // 반지름은 높이의 비율
-    u32 *real = back;
+    int badge = 58, gap = 24, left = (gfx_w - TITLE_W - gap - badge) / 2, mid = gfx_h * 42 / 100;
     for (int y = 0; y < gfx_h; y++)
         for (int x = 0; x < gfx_w; x++) {
             u32 c = 0x111111;
@@ -330,16 +362,18 @@ void gfx_wallpaper_make(u32 accent)
             }
             paper[y * gfx_w + x] = c;
         }
-    back = paper;                                    // 글자를 배경 버퍼에 그림
-    gfx_unclip();
-    draw_bits((gfx_w - TITLE_W) / 2, gfx_h * 42 / 100 - TITLE_H / 2, TITLE_W, TITLE_H, glyph_bits + TITLE_OFF, 4, 0xFFFFFF);
-    back = real;
+    gfx_target(paper, (rect){ 0, 0, gfx_w, gfx_h });
+    draw_bits(left, mid - TITLE_H / 2, TITLE_W, TITLE_H, glyph_bits + TITLE_OFF, 4, 0xFFFFFF);
+    left += TITLE_W + gap;                           // 로고 옆의 네모 S
+    gfx_round(left, mid - badge / 2, badge, badge, 14, 0xFFFFFF, 256);
+    draw_bits(left + (badge - BADGE_W) / 2, mid - BADGE_H / 2, BADGE_W, BADGE_H, glyph_bits + BADGE_OFF, 4, 0x111111);
+    gfx_target(NULL, clip);
 }
 
 void gfx_wallpaper(rect r)
 {
     r = rect_and(clip, r);
-    for (int y = r.y; y < r.y + r.h; y++) memcpy(back + y * gfx_w + r.x, paper + y * gfx_w + r.x, r.w * 4);
+    for (int y = r.y; y < r.y + r.h; y++) memcpy(out + y * out_w + r.x, paper + y * gfx_w + r.x, r.w * 4);
 }
 
 // ---------------------------------------------------------------- 화면으로 보내기

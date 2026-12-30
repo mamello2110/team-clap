@@ -90,6 +90,10 @@ title_font = otf('Bold', 76)
 tb = title_font.getbbox('SonogonOS')
 title_off = len(glyph_bits)
 glyph_bits.extend(pack(coverage(title_font, 'SonogonOS', tb, 4), 4))
+badge_font = otf('Bold', 46)                          # 그 옆의 네모 안에 들어가는 S
+bb = badge_font.getbbox('S')
+badge_off = len(glyph_bits)
+glyph_bits.extend(pack(coverage(badge_font, 'S', bb, 4), 4))
 (OUT / 'glyphs.bin').write_bytes(glyph_bits)
 
 # 아이콘
@@ -129,6 +133,9 @@ enum {{ {', '.join('ICON_' + n.upper() for n in names)}, ICON_COUNT }};
 #define TITLE_W {tb[2] - tb[0]}
 #define TITLE_H {tb[3] - tb[1]}
 #define TITLE_OFF {title_off}
+#define BADGE_W {bb[2] - bb[0]}
+#define BADGE_H {bb[3] - bb[1]}
+#define BADGE_OFF {badge_off}
 ''')
 (OUT / 'assets_gen.c').write_text(
     '// tools/gen_assets.py가 만든 파일입니다. 직접 고치지 마세요.\n#include "../kernel/gfx.h"\n\n'

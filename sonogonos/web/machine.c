@@ -52,6 +52,8 @@ TO_JS("start") bool start(int w, int h)
     return pixels && os_start(w, h);
 }
 
+TO_JS("still") void still(void) { theme.still = true; }
+
 TO_JS("resize") bool resize(int w, int h)
 {
     u32 *fresh = kmalloc(w * h * 4);

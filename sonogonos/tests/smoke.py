@@ -13,7 +13,7 @@ from vm import VM
 build = Path(sys.argv[1] if len(sys.argv) > 1 else 'build')
 shots = build / 'shots'
 shots.mkdir(exist_ok=True)
-FLOPPY = ('-drive', f'file={build}/sonogonos.img,format=raw,if=floppy', '-boot', 'a')
+FLOPPY = ('-drive', f'file={build}/sonogonos.img,format=raw,if=floppy,snapshot=on', '-boot', 'a')
 ORANGE, BLUE, BACK = (0xFF, 0x5B, 0x2E), (0x2E, 0x7B, 0xFF), (0x11, 0x11, 0x11)
 failed = []
 
@@ -44,7 +44,7 @@ def files(vm):
 
 
 def task(i):
-    return 344 + 48 * i, 743                         # 작업표시줄 단추 (1024x768)
+    return (357 if i else 344) + 48 * i, 743                         # 작업표시줄 단추 (1024x768)
 
 
 def same(a, b, box):
@@ -55,7 +55,7 @@ print('부팅')
 for name, drive in {
     '플로피 이미지': FLOPPY,
     'CD(ISO)': ('-cdrom', str(build / 'sonogonos.iso'), '-boot', 'd'),
-    '하드디스크': ('-drive', f'file={build}/sonogonos.img,format=raw,if=ide', '-boot', 'c'),
+    '하드디스크': ('-drive', f'file={build}/sonogonos.img,format=raw,if=ide,snapshot=on', '-boot', 'c'),
     '메모리 32MB': FLOPPY,
 }.items():
     vm = boot(*drive, mem=32 if '32' in name else 128)
@@ -67,8 +67,8 @@ vm = boot(*FLOPPY)
 print('창')
 im = vm.shot()
 check('환영 창이 열려 있음', im.getpixel((600, 500)) == (255, 255, 255))
-vm.drag((420, 97), (460, 140), (520, 200))
-check('제목줄을 끌면 옮겨짐', vm.shot().getpixel((200, 300)) == BACK)
+vm.drag((488, 149), (500, 180), (520, 200))
+check('제목줄을 끌면 옮겨짐', im.getpixel((235, 300)) != BACK and vm.shot().getpixel((235, 300)) == BACK)
 vm.click(620, 200, times=2)
 im = vm.shot(shots / 'maximized.png')
 check('제목줄 두 번 누르면 최대화', im.getpixel((5, 715)) == (255, 255, 255) and im.getpixel((1020, 715)) == (255, 255, 255))
@@ -101,7 +101,7 @@ vm.type('zz')
 vm.keys('alt-f4')
 time.sleep(0.2)
 im = vm.shot(shots / 'confirm.png')
-check('저장 안 한 창은 닫기 전에 물음', any(im.getpixel((x, 137)) != BACK for x in range(300, 700, 9)))
+check('저장 안 한 창은 닫기 전에 물음', any(im.getpixel((500, y)) == (0xFF, 0xEF, 0xEB) for y in range(60, 700)))
 vm.keys('ret')
 time.sleep(0.2)
 
@@ -113,7 +113,10 @@ check('메모장에서 저장한 파일이 보임', 'memo.txt' in names)
 check('write로 만든 파일이 보임', 'a.txt' in names)
 vm.type('rm a.txt\n')
 check('rm으로 지워짐', 'a.txt' not in files(vm))
-vm.type('open calc\n')
+vm.type('open calc')
+vm.keys('ret')
+moving = [vm.shot(settle=0.03).tobytes() for _ in range(3)]
+check('창이 움직이며 열림', len({*moving, vm.shot().tobytes()}) >= 3)
 vm.type('12*12=')
 vm.shot(shots / 'calc.png')
 vm.keys('alt-f4')
@@ -147,6 +150,15 @@ vm.click(*spots[len(spots) // 2])
 time.sleep(0.4)
 im = vm.shot(shots / 'settings-blue.png')
 check('강조 색을 바꾸면 배경도 바뀜', im.getpixel((1015, 700)) == BLUE)
+blue_x = (min(x for x, _ in spots) + max(x for x, _ in spots)) // 2
+blue_y = (min(y for _, y in spots) + max(y for _, y in spots)) // 2
+vm.click(blue_x + 117, blue_y + 111)                  # 동작 애니메이션: 끄기
+vm.shot(shots / 'settings-still.png')
+vm.click(*task(4))
+first = vm.shot(settle=0)
+check('애니메이션을 끄면 바로 열림', first.tobytes() == vm.shot().tobytes())
+vm.keys('alt-f4')
+vm.click(blue_x + 33, blue_y + 111)                   # 다시 켜기
 vm.keys('alt-f4')
 vm.click(*task(6))
 time.sleep(0.2)

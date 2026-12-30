@@ -101,7 +101,7 @@ const char *ui_size(char *buf, int cap, u32 n)
 
 void ui_full_message(const char *title, const char *line1, const char *line2)
 {
-    gfx_unclip();
+    gfx_target(NULL, (rect){ 0 });                   // 다른 곳에 그리던 중에 멈췄을 수도 있음
     gfx_fill(0, 0, gfx_w, gfx_h, 0x111111);
     int x = gfx_w / 8, y = gfx_h / 3;
     gfx_fill(x, y, 56, 6, 0xFF5B2E);

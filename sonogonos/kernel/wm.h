@@ -34,6 +34,15 @@ struct app {
     void (*closed)(struct window *);
 };
 
+// 동작 애니메이션: 창은 바로 바뀌고, 화면에 보이는 모습(px)만 잠깐 from에서 to로 따라감
+struct motion {
+    u32 *px;                                         // 모습. NULL이면 움직이지 않는 중
+    int w, h, r;                                     // px의 크기와 모서리 반지름
+    rect from, to, shown;
+    int a0, a1, alpha;                               // 처음, 끝, 지금의 진하기 (0~256)
+    u32 start, ms;
+};
+
 struct window {
     const struct app *app;
     void *state;
@@ -45,9 +54,10 @@ struct window {
     rect frame, before;                              // 화면에서의 위치, 최대화 전 위치
     rect home;                                       // 화면이 작아져 줄이기 전 위치 (w가 0이면 없음)
     bool maximized, snapped, minimized, closing;
+    struct motion motion;
 };
 
-struct theme { u32 accent; bool taskbar_left; };
+struct theme { u32 accent; bool taskbar_left, still; };        // still = 애니메이션 끔
 extern struct theme theme;
 extern const struct app *const app_list[];
 extern const int app_count;

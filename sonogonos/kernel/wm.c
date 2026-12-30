@@ -6,9 +6,9 @@ enum { PART_CLIENT, PART_TITLE, PART_CLOSE, PART_MAX, PART_MIN, PART_EDGE };
 enum { POP_NONE, POP_START, POP_CALENDAR };
 enum { TASK_START, TASK_APPS, TASK_IME = 50, TASK_CLOCK };           // TASK_APPS + n = n번째 앱
 enum { START_RESTART = 100, START_POWER, CAL_PREV = 200, CAL_NEXT };
-enum { BUTTON_W = 44, CELL = 96 };
+enum { BUTTON_W = 44, CELL = 96, BADGE = 20, START_EXTRA = BADGE + 6, GHOSTS = 6 };
 
-struct theme theme = { 0xFF5B2E, false };
+struct theme theme = { 0xFF5B2E, false, false };
 
 static struct window *z[WIN_MAX];                    // 뒤에서 앞 순서
 static int nz;
@@ -25,8 +25,14 @@ static int task_hot = -1, popup, pop_hot = -1, desk_hot = -1, desk_sel = -1;
 static int cal_year, cal_mon;
 static struct datetime now;
 
+static struct motion ghosts[GHOSTS];                 // 이미 닫히거나 내려간 창, 메뉴의 사라지는 모습
+static struct motion popup_motion, notice_motion;
+static int hop = -1;                                 // 통통 튀는 작업표시줄 아이콘
+static u32 hop_ms;
+
 static rect task_rect(int id);
 static void set_popup(int p);
+static void draw_window(struct window *w, rect d, bool plain);
 
 // ---------------------------------------------------------------- 다시 그릴 영역
 
@@ -70,6 +76,88 @@ void wm_title(struct window *w, const char *s)
 
 bool wm_focused(const struct window *w) { return w == focus; }
 
+// ---------------------------------------------------------------- 동작 애니메이션
+
+static rect moved(rect r, int dy) { return (rect){ r.x, r.y + dy, r.w, r.h }; }
+static rect smaller(rect r) { return (rect){ r.x + r.w / 28, r.y + r.h / 28 + 6, r.w - r.w / 14, r.h - r.h / 14 }; }
+
+static void motion_stop(struct motion *m)
+{
+    if (!m->px) return;
+    damage(gfx_shadow_area(m->shown));
+    kfree(m->px);
+    m->px = NULL;
+}
+
+// 메모리가 모자라거나 꺼 두었으면 움직임 없이 바로 바뀜
+static bool motion_start(struct motion *m, rect size, int r, rect from, rect to, int a0, int a1, int ms)
+{
+    motion_stop(m);
+    if (theme.still || !(m->px = kmalloc(size.w * size.h * 4))) return false;
+    m->w = size.w, m->h = size.h, m->r = r;
+    m->from = m->shown = from, m->to = to;
+    m->a0 = m->alpha = a0, m->a1 = a1;
+    m->start = ticks_ms, m->ms = ms;
+    damage(gfx_shadow_area(from));
+    return true;
+}
+
+static bool motion_step(struct motion *m)            // 끝났으면 치우고 false
+{
+    if (!m->px) return false;
+    u32 passed = ticks_ms - m->start;
+    if (passed >= m->ms) { motion_stop(m); return false; }
+    int left = 1024 - passed * 1024 / m->ms, t = 1024 - (left * left / 1024 * left / 1024);    // 빠르게 시작해 천천히 멈춤
+    rect a = m->from, b = m->to, s = { a.x + (b.x - a.x) * t / 1024, a.y + (b.y - a.y) * t / 1024,
+                                       a.w + (b.w - a.w) * t / 1024, a.h + (b.h - a.h) * t / 1024 };
+    damage(gfx_shadow_area(m->shown));
+    m->shown = s;
+    m->alpha = m->a0 + (m->a1 - m->a0) * t / 1024;
+    damage(gfx_shadow_area(s));
+    return true;
+}
+
+static void motion_draw(const struct motion *m, rect d)
+{
+    if (!m->px || !rect_and(gfx_shadow_area(m->shown), d).w) return;
+    if (m->r) gfx_shadow(m->shown, m->alpha);
+    gfx_layer(m->px, m->w, m->h, m->shown, m->r, m->alpha);
+}
+
+static struct motion *ghost(rect size, int r, rect from, rect to, int ms)
+{
+    int i = 0;
+    while (i < GHOSTS - 1 && ghosts[i].px) i++;
+    return motion_start(&ghosts[i], size, r, from, to, 256, 0, ms) ? &ghosts[i] : NULL;
+}
+
+static void shoot(struct window *w, u32 *px)         // 창의 지금 모습을 px에 그림
+{
+    gfx_target(px, w->frame);
+    draw_window(w, w->frame, true);
+    gfx_target(NULL, w->frame);
+}
+
+static void window_in(struct window *w, rect from, int alpha, int ms)
+{
+    if (motion_start(&w->motion, w->frame, w->maximized ? 0 : CORNER, from, w->frame, alpha, 256, ms)) shoot(w, w->motion.px);
+}
+
+static void window_out(struct window *w, rect to, int ms)
+{
+    if (w->minimized) return;
+    struct motion *g = ghost(w->frame, w->maximized ? 0 : CORNER, w->motion.px ? w->motion.shown : w->frame, to, ms);
+    if (g) shoot(w, g->px);
+    motion_stop(&w->motion);
+}
+
+static rect app_task(const struct app *app)          // 이 앱의 작업표시줄 아이콘 자리
+{
+    int i = 0;
+    while (i < app_count - 1 && app_list[i] != app) i++;
+    return task_rect(TASK_APPS + i);
+}
+
 // ---------------------------------------------------------------- 창 열기, 닫기, 초점
 
 static void send(struct window *w, struct event e) { if (!w->closing && w->app->event) w->app->event(w, &e); }
@@ -83,7 +171,7 @@ static void ime_commit(void)
 static void set_focus(struct window *w)
 {
     if (w) {
-        if (w->minimized) w->minimized = false, damage_window(w);
+        if (w->minimized) w->minimized = false, damage_window(w), window_in(w, app_task(w->app), 0, 200);
         int i = 0;
         while (z[i] != w) i++;
         if (i != nz - 1) {
@@ -110,6 +198,7 @@ static void focus_top(void)
 
 static void set_frame(struct window *w, rect f)
 {
+    motion_stop(&w->motion);
     damage_window(w);
     bool sized = f.w != w->frame.w || f.h != w->frame.h;
     w->frame = f;
@@ -136,7 +225,7 @@ struct window *wm_open(const struct app *app, const char *arg)
     struct window *w = kmalloc(sizeof *w);
     void *state = kmalloc(app->state_size);
     if (!w || !state) { kfree(w); kfree(state); return NULL; }
-    static int step;
+    static int step = 2;                             // 첫 창은 한가운데에
     int room_h = gfx_h - TASKBAR;
     rect f = { 0, 0, imin(app->w + 2, gfx_w), imin(app->h + TITLE_BAR + 1, room_h) };
     f.x = iclamp((gfx_w - f.w) / 2 + (step % 5 - 2) * 34, 0, gfx_w - f.w);
@@ -152,6 +241,7 @@ struct window *wm_open(const struct app *app, const char *arg)
     z[nz++] = w;
     damage_window(w);
     set_focus(w);
+    window_in(w, smaller(w->frame), 0, 170);
     return w;
 }
 
@@ -180,6 +270,7 @@ static void reap(void)
     for (int i = 0; i < nz; i++) {
         struct window *w = z[i];
         if (!w->closing) continue;
+        window_out(w, smaller(w->frame), 140);
         if (w->app->closed) w->app->closed(w);
         damage_window(w);
         damage_taskbar();
@@ -197,6 +288,7 @@ static void reap(void)
 
 static void minimize(struct window *w)
 {
+    window_out(w, app_task(w->app), 220);
     damage_window(w);
     w->minimized = true;
     if (focus == w) focus_top();
@@ -205,18 +297,22 @@ static void minimize(struct window *w)
 
 static void snap(struct window *w, rect to, bool max)
 {
+    rect from = w->frame;
     if (!w->snapped) w->before = w->frame;
     w->snapped = true;
     w->maximized = max;
     set_frame(w, to);
+    window_in(w, from, 256, 180);
 }
 
 static void toggle_max(struct window *w)
 {
     if (!w->app->min_w) return;
     if (w->maximized) {
+        rect from = w->frame;
         w->maximized = w->snapped = false;
         set_frame(w, w->before);
+        window_in(w, from, 256, 180);
     } else snap(w, (rect){ 0, 0, gfx_w, gfx_h - TASKBAR }, true);
 }
 
@@ -224,6 +320,8 @@ void wm_screen_changed(void)
 {
     int h = gfx_h - TASKBAR;
     set_popup(POP_NONE);
+    for (int i = 0; i < GHOSTS; i++) motion_stop(&ghosts[i]);
+    motion_stop(&notice_motion);
     for (int i = 0; i < nz; i++) {
         struct window *w = z[i];
         rect home = w->home.w ? w->home : w->frame;
@@ -333,12 +431,13 @@ static void draw_title_button(const struct window *w, int part, int x)
     } else gfx_frame(cx / 16 - 5, cy / 16 - 5, 10, 10, ink);
 }
 
-static void draw_window(struct window *w, rect d)
+static void draw_window(struct window *w, rect d, bool plain)    // plain이면 그림자와 둥근 모서리 없이
 {
     rect f = w->frame, c = client(w);
     u32 border = w == focus ? 0xB9B9B3 : 0xCFCFCA;
-    if (!w->maximized) {
-        gfx_shadow(f);
+    plain |= w->maximized;
+    if (!plain) {
+        gfx_shadow(f, 256);
         gfx_corners_save(f);
     }
     gfx_fill(f.x, f.y, f.w, TITLE_BAR, PANEL);
@@ -354,7 +453,7 @@ static void draw_window(struct window *w, rect d)
     if (rect_and(d, c).w) w->app->draw(w);
     gfx_view(d, 0, 0);
     gfx_frame(f.x, f.y, f.w, f.h, border);
-    if (!w->maximized) gfx_corners_round(f, border);
+    if (!plain) gfx_corners_round(f, border);
 }
 
 // ---------------------------------------------------------------- 작업표시줄
@@ -364,9 +463,10 @@ static rect task_rect(int id)
     int y = gfx_h - TASKBAR + 4, h = TASKBAR - 8;
     if (id == TASK_CLOCK) return (rect){ gfx_w - 118, y, 112, h };
     if (id == TASK_IME) return (rect){ gfx_w - 158, y, 36, h };
-    int wide = (app_count + 1) * 48;
+    int wide = (app_count + 1) * 48 + START_EXTRA;
     int left = theme.taskbar_left ? 6 : imax(6, imin((gfx_w - wide) / 2, gfx_w - 166 - wide));   // 시계와 겹치지 않게
-    return (rect){ left + id * 48 + 2, y, 44, h };
+    if (id == TASK_START) return (rect){ left + 2, y, 44 + START_EXTRA, h };
+    return (rect){ left + START_EXTRA + id * 48 + 2, y, 44, h };
 }
 
 static int task_at(int x, int y)
@@ -389,6 +489,27 @@ static rect tip_rect(int id)
 static bool tip_shown(void) { return !popup && !dragged && task_hot >= TASK_APPS && task_hot < TASK_APPS + app_count; }
 static void damage_tip(void) { if (tip_shown()) damage(tip_rect(task_hot)); }
 
+static void draw_logo(int x, int y)                  // 로고와 그 옆의 네모 S
+{
+    gfx_icon(x, y, ICON_LOGO, 28);
+    x += 28 + 6, y += (28 - BADGE) / 2;
+    gfx_round(x, y, BADGE, BADGE, 5, WHITE, 256);
+    gfx_text_center(x, y, BADGE, BADGE, "S", FONT_BOLD, DARK);
+}
+
+static int hop_up(int id)                            // 0 -> 7 -> 0 픽셀
+{
+    int t = ticks_ms - hop_ms;
+    return hop == id && t < 260 ? 28 * t * (260 - t) / (260 * 260) : 0;
+}
+
+static void hop_start(int id)
+{
+    if (theme.still) return;
+    damage_task(hop);
+    hop = id, hop_ms = ticks_ms;
+}
+
 static void draw_taskbar(void)
 {
     gfx_fill(0, gfx_h - TASKBAR, gfx_w, TASKBAR, DARK);
@@ -397,7 +518,8 @@ static void draw_taskbar(void)
         rect r = task_rect(i);
         bool active = i == TASK_START ? popup == POP_START : focus && focus->app == app_list[i - TASK_APPS];
         if (task_hot == i || active) gfx_round(r.x, r.y, r.w, r.h, 7, WHITE, active ? (task_hot == i ? 44 : 32) : 22);
-        gfx_icon(r.x + 8, r.y + 5, i ? app_list[i - 1]->icon : ICON_LOGO, 28);
+        if (i) gfx_icon(r.x + 8, r.y + 5 - hop_up(i), app_list[i - 1]->icon, 28);
+        else draw_logo(r.x + 8, r.y + 6);
         bool running = false;
         for (int k = 0; i && k < nz; k++) running |= z[k]->app == app_list[i - 1];
         if (running) gfx_round(r.x + (active ? 14 : 19), r.y + r.h - 4, active ? 16 : 6, 3, 1, active ? theme.accent : DARK_SUB, 256);
@@ -428,6 +550,7 @@ static void launch(const struct app *app)            // 작업표시줄에서 �
     struct window *found = NULL;
     for (int i = 0; i < nz; i++)
         if (z[i]->app == app && (!found || z[i] != focus)) { found = z[i]; if (z[i] != focus) break; }
+    hop_start(task_hot);
     if (!found) wm_open(app, "");
     else if (found == focus) minimize(found);
     else set_focus(found);
@@ -465,14 +588,25 @@ static int popup_at(int x, int y)
     return -1;
 }
 
+static void popup_shot(u32 *px);
 static void set_popup(int kind)
 {
     damage_tip();
-    if (popup) damage(gfx_shadow_area(popup_rect()));
+    if (popup) {
+        rect p = popup_rect();
+        struct motion *g = ghost(p, 11, popup_motion.px ? popup_motion.shown : p, moved(p, 14), 120);
+        if (g) popup_shot(g->px);
+        motion_stop(&popup_motion);
+        damage(gfx_shadow_area(p));
+    }
     popup = kind;
     pop_hot = -1;
-    if (popup) damage(gfx_shadow_area(popup_rect()));
     if (popup == POP_CALENDAR) cal_year = now.year, cal_mon = now.mon;
+    if (popup) {
+        rect p = popup_rect();
+        damage(gfx_shadow_area(p));
+        if (motion_start(&popup_motion, p, 11, moved(p, 26), p, 0, 256, 170)) popup_shot(popup_motion.px);
+    }
     damage_taskbar();
 }
 
@@ -481,8 +615,8 @@ static void hot_back(int id, rect r) { if (pop_hot == id) gfx_round(r.x, r.y, r.
 static void draw_start(void)
 {
     rect p = popup_rect();
-    gfx_icon(p.x + 20, p.y + 18, ICON_LOGO, 28);
-    gfx_text(p.x + 58, p.y + 22, "SonogonOS", FONT_BOLD, WHITE);
+    draw_logo(p.x + 20, p.y + 18);
+    gfx_text(p.x + 58 + START_EXTRA, p.y + 22, "SonogonOS", FONT_BOLD, WHITE);
     for (int i = 0; i < app_count; i++) {
         rect r = popup_item(i);
         hot_back(i, r);
@@ -529,10 +663,16 @@ static void draw_calendar(void)
 static void draw_popup(void)
 {
     rect p = popup_rect();
-    gfx_shadow(p);
     gfx_round_frame(p.x, p.y, p.w, p.h, 11, DARK_LINE, 0x232321);
     if (popup == POP_START) draw_start();
     else draw_calendar();
+}
+
+static void popup_shot(u32 *px)
+{
+    gfx_target(px, popup_rect());
+    draw_popup();
+    gfx_target(NULL, popup_rect());
 }
 
 // 저장하지 않은 창이 있으면 전원을 끄지 않고 그 창으로 데려갑니다.
@@ -572,23 +712,61 @@ static rect notice_rect(void)
     return (rect){ (gfx_w - w) / 2, 14, w, 44 };
 }
 
-void wm_notice(const char *s)
-{
-    if (*notice) damage(gfx_shadow_area(notice_rect()));
-    strcopy(notice, s, sizeof notice);
-    notice_ms = ticks_ms;
-    if (*notice) damage(gfx_shadow_area(notice_rect()));
-}
-
 static void draw_notice(void)
 {
     rect r = notice_rect();
-    gfx_shadow(r);
     gfx_round_frame(r.x, r.y, r.w, r.h, 8, DARK_LINE, 0x2A2A28);
     gfx_text_fit(r.x + 20, r.y + 12, r.w - 40, notice, FONT_UI, WHITE);
 }
 
+static void notice_shot(u32 *px)
+{
+    gfx_target(px, notice_rect());
+    draw_notice();
+    gfx_target(NULL, notice_rect());
+}
+
+void wm_notice(const char *s)
+{
+    motion_stop(&notice_motion);
+    if (*notice) {
+        rect r = notice_rect();
+        struct motion *g = ghost(r, 8, r, moved(r, -50), 200);
+        if (g) notice_shot(g->px);
+        damage(gfx_shadow_area(r));
+    }
+    strcopy(notice, s, sizeof notice);
+    notice_ms = ticks_ms;
+    if (!*notice) return;
+    rect r = notice_rect();
+    damage(gfx_shadow_area(r));
+    if (motion_start(&notice_motion, r, 8, moved(r, -60), r, 0, 256, 260)) notice_shot(notice_motion.px);
+}
+
 // ---------------------------------------------------------------- 합성
+
+static void animate(void)                            // 움직이는 것들을 한 장면씩 넘김 (1초에 최대 80장)
+{
+    static u32 last;
+    if (ticks_ms - last < 12) return;
+    last = ticks_ms;
+    for (int i = 0; i < nz; i++) {
+        struct window *w = z[i];
+        if (!w->motion.px) continue;
+        if (motion_step(&w->motion)) shoot(w, w->motion.px);
+        else damage_window(w);
+    }
+    for (int i = 0; i < GHOSTS; i++) motion_step(&ghosts[i]);
+    if (popup_motion.px) {
+        if (motion_step(&popup_motion)) popup_shot(popup_motion.px);
+        else damage(gfx_shadow_area(popup_rect()));
+    }
+    if (notice_motion.px && !motion_step(&notice_motion)) damage(gfx_shadow_area(notice_rect()));
+    if (hop >= 0) {
+        damage_task(hop);
+        if (ticks_ms - hop_ms >= 260) hop = -1;
+    }
+}
 
 static void render(void)
 {
@@ -600,14 +778,20 @@ static void render(void)
             rect f = z[i]->frame;
             if (!z[i]->maximized) f = (rect){ f.x, f.y + CORNER, f.w, f.h - 2 * CORNER };
             rect both = rect_and(f, d);
-            if (!z[i]->minimized && both.w == d.w && both.h == d.h) from = i;
+            if (!z[i]->minimized && !z[i]->motion.px && both.w == d.w && both.h == d.h) from = i;
         }
         if (from < 0) draw_desktop(d);
-        for (int i = imax(from, 0); i < nz; i++)
-            if (!z[i]->minimized && rect_and(gfx_shadow_area(z[i]->frame), d).w) draw_window(z[i], d);
+        for (int i = imax(from, 0); i < nz; i++) {
+            if (z[i]->minimized) continue;
+            if (z[i]->motion.px) motion_draw(&z[i]->motion, d);
+            else if (rect_and(gfx_shadow_area(z[i]->frame), d).w) draw_window(z[i], d, false);
+        }
+        for (int i = 0; i < GHOSTS; i++) motion_draw(&ghosts[i], d);
         if (d.y + d.h > gfx_h - TASKBAR - 40) draw_taskbar();
-        if (popup && rect_and(gfx_shadow_area(popup_rect()), d).w) draw_popup();
-        if (*notice) draw_notice();
+        if (popup_motion.px) motion_draw(&popup_motion, d);
+        else if (popup && rect_and(gfx_shadow_area(popup_rect()), d).w) gfx_shadow(popup_rect(), 256), draw_popup();
+        if (notice_motion.px) motion_draw(&notice_motion, d);
+        else if (*notice) gfx_shadow(notice_rect(), 256), draw_notice();
         gfx_present(d.x, d.y, d.w, d.h);
     }
 }
@@ -877,5 +1061,6 @@ void wm_step(void)
     }
     tick();
     reap();
+    animate();
     render();
 }

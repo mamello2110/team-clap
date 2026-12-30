@@ -46,6 +46,7 @@ BIOS와 UEFI 부팅은 QEMU에서, `SonogonOS.exe`는 Wine에서 시험했습니
 
 - 앱: 파일, 메모장, 터미널, 계산기, 그림판, 지뢰찾기, 설정
 - 창 이동, 크기 조절, 최대화, 가장자리에 붙이기, 작업표시줄, 시작 메뉴, 달력
+- 창과 메뉴가 열리고 닫히고 내려가는 동작 애니메이션 (설정에서 끌 수 있음)
 - 두벌식 한글 입력: 한/영, 오른쪽 Alt, Shift+Space, 또는 작업표시줄의 `한`/`A`
 
 ## 아직 없는 것
@@ -74,7 +75,7 @@ BIOS와 UEFI 부팅은 QEMU에서, `SonogonOS.exe`는 Wine에서 시험했습니
 | `windows/` | `SonogonOS.exe`: USB에 `BOOTX64.EFI`를 넣고 다시 시작해 주는 윈도우 프로그램 |
 | `web/` | 브라우저가 `pc/`를 대신하는 부분과 웹 페이지 |
 | `kernel/input.c`, `ime.c` | 키와 마우스 신호 해석, 한글 조합 |
-| `kernel/gfx.c`, `wm.c`, `ui.c` | 그리기, 창과 작업표시줄, 단추와 입력칸 |
+| `kernel/gfx.c`, `wm.c`, `ui.c` | 그리기, 창과 작업표시줄과 애니메이션, 단추와 입력칸 |
 | `kernel/fs.c`, `mem.c`, `time.c` | 메모리 파일 저장소, 메모리 관리, 달력 계산 |
 | `apps/` | 앱. 새 앱은 `struct app` 하나를 만들고 `kernel/main.c`의 목록에 추가 |
 | `assets/` | 아이콘(SVG)과 변환된 비트맵. `tools/gen_assets.py`로 다시 만듦 |

@@ -24,6 +24,7 @@ bool gfx_resize(int w, int h);                       // 화면 크기 바꾸기.
 // 그릴 수 있는 범위(화면 좌표)와 원점. 이후의 좌표는 모두 원점 기준입니다.
 void gfx_view(rect clip, int origin_x, int origin_y);
 void gfx_unclip(void);
+void gfx_target(u32 *px, rect area);                 // 화면의 area 자리를 화면 대신 px에 그림. NULL이면 다시 화면에
 rect gfx_push_clip(int x, int y, int w, int h);      // 범위를 더 좁히고 이전 범위를 돌려줌
 void gfx_pop_clip(rect old);
 
@@ -44,7 +45,8 @@ int gfx_text_w(const char *s, int font);
 void gfx_text_fit(int x, int y, int max_w, const char *s, int font, u32 color);   // 넘치면 …
 void gfx_text_center(int x, int y, int w, int h, const char *s, int font, u32 color);
 
-void gfx_shadow(rect r);                                                 // 화면 좌표
+void gfx_shadow(rect r, u32 alpha);                                      // 화면 좌표
+void gfx_layer(const u32 *px, int w, int h, rect to, int r, u32 alpha);  // 그림을 to 크기로 겹침 (r = 모서리 반지름)
 rect gfx_shadow_area(rect r);                                            // 그림자까지 포함한 범위
 void gfx_corners_save(rect r);                                           // 창 모서리 둥글리기
 void gfx_corners_round(rect r, u32 border);

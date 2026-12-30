@@ -55,7 +55,8 @@ class VM:
             time.sleep(0.05)
         return False
 
-    def shot(self, path=None):
+    def shot(self, path=None, settle=0.3):
+        time.sleep(settle)                           # 창이 움직이는 애니메이션이 끝나기를 기다림
         ppm = os.path.join(self.dir, 's.ppm')
         self.cmd('screendump', filename=ppm)
         im = Image.open(ppm).convert('RGB')

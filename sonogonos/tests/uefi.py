@@ -27,7 +27,7 @@ def boot(*extra, machine='', secure=False, seconds=60, drive=usb):
     vm.ready = vm.wait('ready', seconds)
     time.sleep(0.8)
     vm.shot()
-    vm.task = lambda i: (vm.size[0] // 2 - 168 + 48 * i, vm.size[1] - 25)
+    vm.task = lambda i: (vm.size[0] // 2 - (155 if i else 168) + 48 * i, vm.size[1] - 25)
     return vm
 
 

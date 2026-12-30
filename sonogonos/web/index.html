@@ -80,6 +80,7 @@ const start = async () => {
   canvas.width = w;
   canvas.height = h;
   began = performance.now();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) os.still();
   if (!os.start(w, h)) throw new Error('메모리가 부족합니다');
   cover(null);
 };
