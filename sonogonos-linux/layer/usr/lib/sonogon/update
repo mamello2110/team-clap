@@ -158,6 +158,8 @@ def window(go):
             self.button.setVisible(bool(button))
             self.button.setText(button or '')
             self.act = act
+            if button:
+                self.button.setFocus()
             self.adjustSize()
 
         def check(self):
