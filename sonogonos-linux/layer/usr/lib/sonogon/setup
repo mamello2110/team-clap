@@ -276,7 +276,7 @@ class Password(Page):
 
 def lock_on_start():
     """init이 첫 설정 동안만 꺼 둔 '켤 때 잠그기'를 원래대로"""
-    run('kwriteconfig6', *lock.CONFIG, '--key', 'LockOnStart', '--delete')
+    lock.write('LockOnStart', 'true')                   # 줄을 지우면(--delete) 시스템의 기본값까지 꺼지므로 직접 적음
     lock.apply()
 
 
