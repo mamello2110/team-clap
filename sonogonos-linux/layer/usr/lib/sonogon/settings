@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 from PyQt6.QtCore import QSize, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon
@@ -299,6 +300,7 @@ class Display(Page):
     def __init__(self, looks):
         super().__init__()
         self.top = 0
+        self.busy = False                                 # 바꾸고 확인하는 동안에는 다시 읽은 값으로 덮어쓰지 않음
         self.light = QSlider(Qt.Orientation.Horizontal, minimum=5, maximum=100)
         self.wait = QTimer(self, interval=120, singleShot=True, timeout=lambda: run(*POWER, 'org.kde.Solid.PowerManagement.Actions.BrightnessControl.setBrightness', str(self.top * self.light.value() // 100)))
         self.light.valueChanged.connect(lambda: self.wait.start())
@@ -312,7 +314,7 @@ class Display(Page):
 
     def load(self):
         Later(brightness, self.show_light)
-        Later(screens, self.show_screens)
+        self.read_screens()
 
     def show_light(self, now):
         self.light_card.setVisible(bool(now))
@@ -322,10 +324,25 @@ class Display(Page):
             self.light.setValue(round(now[0] * 100 / now[1]))
             self.light.blockSignals(False)
 
+    def read_screens(self):
+        def then(all_):
+            if not self.busy:
+                self.show_screens(all_)
+        if not self.busy:
+            Later(screens, then)
+
     def show_screens(self, all_):
+        if not all_:                                      # 화면이 바뀌는 도중에는 빈 답이 올 수 있음. 보이던 것을 두고 다시 읽음
+            self.missed = getattr(self, 'missed', 0) + 1
+            if self.missed < 5:
+                QTimer.singleShot(2000, self.read_screens)
+            return
+        self.missed = 0
         while self.outputs.count():
             self.outputs.takeAt(0).widget().deleteLater()
-        for n, o in enumerate(all_ or []):
+        self.all = all_
+        last = self.light
+        for n, o in enumerate(all_):
             card = Card()
             size, scale = QComboBox(), QComboBox()
             for text, mode in o['modes']:
@@ -341,14 +358,19 @@ class Display(Page):
             card.row(many + '해상도', size)
             card.row(many + '글자와 아이콘 크기', scale)
             self.outputs.addWidget(card)
+            self.setTabOrder(last, size)                  # Tab 키도 보이는 차례대로
+            self.setTabOrder(size, scale)
+            last = scale
 
     def change(self, o, what, old, new):
         """바꾼 뒤 15초 안에 확인하지 않으면 되돌림: 화면이 안 보이게 되어도 저절로 돌아옴"""
-        if new is None or new == old:
+        if new is None or new == old or self.busy:
             return
+        self.busy = True
         put = lambda v: run('kscreen-doctor', f'output.{o["name"]}.{what}.{v}')
         if put(new).returncode:
             QMessageBox.warning(self, '화면', '바꾸지 못했습니다.')
+            self.busy = False
             return self.load()
         ask = QMessageBox(QMessageBox.Icon.Question, '화면', '', parent=self)
         keep = ask.addButton('이대로 쓰기', QMessageBox.ButtonRole.AcceptRole)
@@ -366,9 +388,34 @@ class Display(Page):
         timer.start()
         ask.exec()
         timer.stop()
-        if ask.clickedButton() is not keep:
+        if ask.clickedButton() is keep:
+            o[what] = new
+            self.busy = False
+            self.show_screens(self.all)                   # 바로 다시 읽으면 바뀌기 전 값이 나올 수 있어서, 아는 값으로 먼저 고쳐 보임
+            return QTimer.singleShot(4000, self.load)
+        self.show_screens(self.all)
+        for i in range(self.outputs.count()):
+            self.outputs.itemAt(i).widget().setEnabled(False)
+
+        def undo():                                       # 화면이 바뀌는 도중의 명령은 무시될 수 있으므로, 정말 돌아왔는지 두 번 이어서 볼 때까지 (이미 같은 값이면 kscreen-doctor가 멈춰 있어서 다를 때만 보냄)
             put(old)
-        QTimer.singleShot(600, self.load)
+            good = 0
+            for _ in range(8):
+                time.sleep(.7)
+                try:
+                    now = next(s[what] for s in screens() if s['name'] == o['name'])
+                except (StopIteration, ValueError):
+                    continue
+                good = good + 1 if now == old else 0
+                if good == 2:
+                    break
+                if not good:
+                    put(old)
+
+        def end(_):
+            self.busy = False
+            self.load()
+        Later(undo, end)
 
 
 # ---------------------------------------------------------------- 소리
@@ -382,7 +429,7 @@ def sound_state():
             if d['name'].endswith('.monitor') or d['name'] == 'auto_null':
                 continue
             levels = [int(v['value_percent'].strip().rstrip('%')) for v in d.get('volume', {}).values()]
-            found.append({'id': d['name'], 'text': d.get('description') or d['name'], 'now': d['name'] == now, 'level': max(levels or [0]), 'mute': bool(d.get('mute'))})
+            found.append({'id': d['name'], 'text': d['description'] if d.get('description') not in (None, '', '(null)') else '스피커' if kind == 'sinks' else '마이크', 'now': d['name'] == now, 'level': max(levels or [0]), 'mute': bool(d.get('mute'))})
         out[kind] = found
     return out
 
