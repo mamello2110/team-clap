@@ -75,3 +75,6 @@ build/all.sh <작업> <출력 폴더>                   # 꾸미기, 시동 파�
 
 - `usr/lib/sonogon/ai`: 정해진 컴퓨터 기능(소리, 모드, 위젯, 타이머 등)은 안에서 바로 실행하고, 나머지 질문은 고른 온라인 AI의 창으로 넘깁니다. 알아듣기 시험은 `tests/ai.py`.
 - 잠금 화면은 `lockscreen/LockScreenUi.qml`. 암호를 정하지 않았으면 아무 키나 누를 때 열립니다. `etc/pam.d/kde`에서 KWallet을 빼야 이것이 됩니다.
+- 암호와 자동 잠금은 시스템 설정의 "잠금과 암호"(`lib/sonogon/lock-settings`)에서 정합니다. 암호는 `set-password`가 지금 암호를 확인한 뒤 바꿉니다. 잠금 화면에서 한글을 넣을 수 없어 영문, 숫자, 기호만 받습니다.
+- 첫 설정(`lib/sonogon/setup`)은 저장 공간이 비어 있을 때만 나옵니다. `boot/init`이 `~/.config/sonogon-setup` 표시를 남기고, 마치면 지웁니다.
+- 컴퓨터 초기화(`lib/sonogon/reset`, `reset-system`)는 저장 공간에 `reset-request`를 남기고 다시 시작합니다. 지우는 일은 `boot/init`이 합니다. 덮어써서 지우는 것은 아닙니다.
