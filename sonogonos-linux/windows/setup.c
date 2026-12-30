@@ -37,8 +37,10 @@
 #define GB (1024ULL * 1024 * 1024)
 #define MB (1024ULL * 1024)
 #define TITLE L"SonogonOS"
+#ifndef VBOX
 #define EMPTY_MARK "SONOGON-EMPTY-01"               // 새 저장 공간의 앞뒤에 적는 표시. boot/init이 보고 처음 한 번만 준비함
 static const char OURS[] = "# SonogonOS";           // 우리가 만든 grub.cfg인지 알아보는 첫 줄
+#endif
 
 // 우분투 이미지 안에서의 위치. 내용이 바뀌면 sha256이 달라져서 설치하지 않음
 struct piece { const WCHAR *name; ULONGLONG at, size; const char *sha; };
@@ -107,6 +109,7 @@ struct esp {
     GUID id;
 };
 
+#ifndef VBOX                                         // 여기부터 버추얼박스용(vbox.c)에서는 쓰지 않는 부분
 static bool privilege(const WCHAR *name)
 {
     HANDLE t;
@@ -213,6 +216,7 @@ static bool set_var(const WCHAR *name, const void *data, DWORD size)
 #else
 #include "test/fake.h"
 #endif
+#endif
 
 // ---------------------------------------------------------------- 진행 창. 일은 다른 스레드에서 함
 
@@ -314,12 +318,14 @@ static bool run_job(const WCHAR *head, const WCHAR *foot, bool (*work)(void))
 
 // ---------------------------------------------------------------- 파일
 
+#ifndef VBOX
 static struct place target;
 static struct esp esp;
 static ULONGLONG data_size;
 
 static void in_folder(WCHAR *out, const WCHAR *name) { swprintf(out, MAX_PATH, L"%lsSonogonOS%ls%ls", target.root, *name ? L"\\" : L"", name); }
 static void in_esp(WCHAR *out, const WCHAR *name) { swprintf(out, MAX_PATH, L"%lsEFI\\SonogonOS%ls%ls", esp.root, *name ? L"\\" : L"", name); }
+#endif
 
 static bool there(const WCHAR *path) { return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES; }
 
@@ -363,6 +369,7 @@ static const void *resource(const WCHAR *name, DWORD *size)
     return r ? LockResource(LoadResource(self, r)) : NULL;
 }
 
+#ifndef VBOX
 static char *read_small(const WCHAR *path, DWORD *size)      // 1MB보다 작은 파일을 통째로. 끝에 0을 붙임
 {
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
@@ -374,6 +381,8 @@ static char *read_small(const WCHAR *path, DWORD *size)      // 1MB보다 작은
     if (size) *size = got;
     return b;
 }
+
+#endif
 
 // ---------------------------------------------------------------- 내려받기
 
@@ -562,6 +571,7 @@ static bool download_chrome(const WCHAR *path)
     return true;
 }
 
+#ifndef VBOX
 // ---------------------------------------------------------------- 저장 공간 (data.img)
 
 // 리눅스는 이 파일이 놓인 자리에만 직접 씁니다. 그래서 자리가 모두 정해져 있고, 압축이나 암호화가 없어야 합니다.
@@ -1067,3 +1077,4 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE unused, PWSTR line, int show)
     if (ask(L"SonogonOS를 설치할까요?", text, L"Google Chrome은 구글의 이용 약관에 따라 설치됩니다.", NULL, b, 1, TDCBF_CANCEL_BUTTON, 101) == 101) install_flow();
     return 0;
 }
+#endif

@@ -13,3 +13,5 @@ gcc -static -Os -Wall -Wextra -s -o "$W/root/tmp/boot/sonogon-map" "$L/boot/map.
 "$L/build/layer.sh" "$W" "$O/sonogon.squashfs"
 wait $initrd; cp "$W/root/tmp/initrd.img" "$O/"
 "$L/windows/build.sh" "$O/sonogon.squashfs" "$O/initrd.img" "$O/SonogonOS.exe"
+mkdir -p "$O/vbox"; python3 "$L/build/esp.py" "$O/initrd.img" "$O/vbox"
+"$L/windows/build.sh" "$O/sonogon.squashfs" "$O/vbox/esp.img" "$O/SonogonOS-VirtualBox.exe"
