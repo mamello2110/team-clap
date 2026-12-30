@@ -1,0 +1,15 @@
+# 잠금 화면의 암호 확인. /usr/lib/pam.d/kde에서 쓰지 않는 KWallet만 뺌:
+# KWallet이 암호를 따로 물어서, 암호를 정하지 않은 컴퓨터의 잠금이 풀리지 않기 때문
+auth    requisite       pam_nologin.so
+auth	required	pam_succeed_if.so user != root quiet_success
+@include common-auth
+@include common-account
+session [success=ok ignore=ignore module_unknown=ignore default=bad]        pam_selinux.so close
+session required        pam_loginuid.so
+session [success=ok ignore=ignore module_unknown=ignore default=bad]        pam_selinux.so open
+session optional        pam_keyinit.so force revoke
+session required        pam_limits.so
+session required        pam_env.so readenv=1
+session required        pam_env.so readenv=1 envfile=/etc/default/locale
+@include common-session
+@include common-password

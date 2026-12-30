@@ -39,6 +39,9 @@ systemctl --root=/ mask apport.service whoopsie.service fwupd-refresh.timer motd
 systemctl --root=/ --global mask drkonqi-coredump-launcher.socket drkonqi-coredump-pickup.service drkonqi-sentry-postman.path drkonqi-sentry-postman.timer 2>/dev/null
 [ -e /usr/lib/systemd/system/graphical.target ] && systemctl --root=/ set-default graphical.target 2>/dev/null
 
+# 부팅을 늦추지만 쓰지 않는 것: 시험용 인증서 만들기, systemd-networkd용 알림 (우리는 NetworkManager를 씀)
+systemctl --root=/ mask ssl-cert.service networkd-dispatcher.service 2>/dev/null
+
 # 사용자 폴더를 새로 만듦
 find /etc/skel -name .keep -delete
 rm -rf /home/sonogon; cp -a /etc/skel /home/sonogon; chown -R sonogon:sonogon /home/sonogon; chmod 750 /home/sonogon
@@ -51,3 +54,9 @@ printf '[User]\nIcon=/var/lib/AccountsService/icons/sonogon\nSystemAccount=false
 printf 'tmpfs /tmp tmpfs nosuid,nodev,size=50%%,mode=1777 0 0\n' > /etc/fstab
 kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 gtk-update-icon-cache -q /usr/share/icons/hicolor 2>/dev/null || true
+
+# 여기서 미리 정리해 두고 '최신' 표시를 남겨서, 처음 켤 때 ldconfig 등을 다시 돌리지 않게 함
+ldconfig
+for d in /etc /var; do
+    printf 'TIMESTAMP_NSEC=%s\n' "$(date +%s%N)" > $d/.updated
+done

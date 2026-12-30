@@ -62,3 +62,8 @@ build/all.sh <작업> <출력 폴더>                   # 꾸미기, 시동 파�
 - `windows/vbox.c`: 설치, 업데이트, 제거. 받은 파일들을 `system.vmdk`로 이어 붙여 디스크 하나로 보이게 하고, 저장은 `data.vdi`에 합니다. 가상 머신은 고유 번호로만 다뤄서 이름이 같은 다른 가상 머신을 건드리지 않습니다.
 - `build/esp.py`, `boot/grub-vm.cfg`: 부팅 구역. `boot/init`은 `sonogon=vm`일 때 디스크 구역에서 시스템을 읽습니다.
 - 확인한 것: 설치와 제거(wine + 리눅스용 VBoxManage 7.0), 만들어진 디스크의 부팅과 크롬 설치(QEMU). 윈도우 11과 버추얼박스 7.2에서 설치하고 3D 가속으로 켜는 것.
+
+## 소노곤 AI와 잠금 화면
+
+- `usr/lib/sonogon/ai`: 정해진 컴퓨터 기능(소리, 모드, 위젯, 타이머 등)은 안에서 바로 실행하고, 나머지 질문은 고른 온라인 AI의 창으로 넘깁니다. 알아듣기 시험은 `tests/ai.py`.
+- 잠금 화면은 `lockscreen/LockScreenUi.qml`. 암호를 정하지 않았으면 아무 키나 누를 때 열립니다. `etc/pam.d/kde`에서 KWallet을 빼야 이것이 됩니다.

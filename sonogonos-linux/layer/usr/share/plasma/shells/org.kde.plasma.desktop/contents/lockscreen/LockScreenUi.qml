@@ -37,7 +37,7 @@ Item {
         front.forceActiveFocus();
     }
     function send() {
-        if (waiting || again.running || !box.text.length) return;
+        if (waiting || again.running) return;
         waiting = true;
         message = "";
         authenticator.respond(box.text);

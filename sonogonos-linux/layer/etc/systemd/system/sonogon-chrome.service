@@ -7,7 +7,10 @@ ConditionPathExists=/run/sonogon/files/chrome.deb
 Type=oneshot
 ExecStart=/usr/lib/sonogon/install-chrome
 RemainAfterExit=yes
-Nice=5
+# 바탕화면이 먼저 뜨도록 양보함
+Nice=19
+CPUWeight=idle
+IOSchedulingClass=idle
 
 [Install]
 WantedBy=multi-user.target
