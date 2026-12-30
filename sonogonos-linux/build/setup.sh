@@ -20,7 +20,7 @@ $apt purge calamares calamares-data calamares-settings-kubuntu calamares-setting
     calamares-settings-ubuntu-common-data casper snapd firefox plasma-discover-backend-snap plasma-welcome \
     plasma-distro-release-notifier 2>&1 | tail -2
 $apt install --no-install-recommends fcitx5 fcitx5-hangul fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt6 \
-    fcitx5-config-qt kde-config-fcitx5 language-pack-ko efibootmgr fonts-liberation plymouth-label-ft 2>&1 | tail -2
+    fcitx5-config-qt kde-config-fcitx5 language-pack-ko efibootmgr fonts-liberation plymouth-label-ft flatpak 2>&1 | tail -2
 apt-mark hold linux-generic linux-image-generic linux-headers-generic >/dev/null   # 커널은 EXE가 설치한 것을 씀
 
 # 한국어, 한국 시간. 윈도우처럼 메인보드 시계를 현지 시각으로 읽음

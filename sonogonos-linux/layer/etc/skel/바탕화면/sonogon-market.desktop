@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sonogon Market
+Name[ko]=소노곤 마켓
+Comment[ko]=앱을 찾아서 설치하고 업데이트하기
+Keywords=market;store;app;software;마켓;스토어;앱;프로그램;설치;
+Icon=sonogon-market
+Exec=/usr/lib/sonogon/market %u
+Terminal=false
+Categories=System;PackageManager;
+MimeType=x-scheme-handler/appstream;

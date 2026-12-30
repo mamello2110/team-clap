@@ -1,0 +1,592 @@
+#!/usr/bin/python3
+"""소노곤 마켓: Flathub(Flatpak)와 우분투 저장소(APT)의 앱을 찾아서 설치, 업데이트, 삭제합니다.
+화면은 /usr/share/sonogon/market/Main.qml. 앱 파일은 우리가 보관하지 않고 원래 서버에서 받습니다."""
+import glob
+import gzip
+import html
+import json
+import os
+import pty
+import queue
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+
+from PyQt6.QtCore import QObject, QSettings, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QDesktopServices, QIcon
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket, QNetworkProxyFactory
+from PyQt6.QtQml import QQmlApplicationEngine
+from PyQt6.QtWidgets import QApplication
+
+REPO = 'https://dl.flathub.org/repo/flathub.flatpakrepo'
+APPS = 'https://dl.flathub.org/repo/appstream/x86_64/appstream.xml.gz'
+ICONS = 'https://dl.flathub.org/repo/appstream/x86_64/icons/128x128'
+CACHE = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'sonogon-market')
+HERE = os.environ.get('SONOGON_MARKET', '/usr/share/sonogon/market')
+HELPER = '/usr/lib/sonogon/market-apt'
+LISTS = '/var/lib/apt/lists/*_dep11_Components-amd64.yml.gz'
+FORMAT = 1                                               # 저장해 둔 목록의 형식
+XMLLANG = '{http://www.w3.org/XML/1998/namespace}lang'
+KINDS = [  # 화면의 분류, 앱에 적힌 분류
+    ('게임', {'Game'}), ('공부', {'Education', 'Science'}), ('문서', {'Office'}),
+    ('음악', {'Music', 'Audio'}), ('사진·영상', {'Graphics', 'Photography', 'Video', 'AudioVideo'}), ('인터넷', {'Network'}),
+    ('도구', {'Utility', 'Development', 'System', 'Settings'})]
+
+
+class Failed(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- 앱 목록
+
+def kind(categories):
+    return next((name for name, group in KINDS if group & set(categories)), '도구')
+
+
+def pick(element, tag):
+    """한국어가 있으면 한국어, 없으면 기본 언어. (고른 글, 기본 글)"""
+    base = ko = ''
+    for x in element.findall(tag):
+        lang = x.get(XMLLANG)
+        if lang is None and not base:
+            base = x.text or ''
+        elif lang in ('ko', 'ko-KR') and not ko:
+            ko = x.text or ''
+    return (ko or base).strip(), base.strip()
+
+
+def prose(descriptions):
+    """설명(문단과 목록)을 화면에 보여 줄 안전한 서식 글로 바꿈. 한국어가 있으면 한국어로"""
+    said = {}
+    for d in descriptions:
+        for x in d.iter():
+            if x.tag in ('p', 'li'):
+                text = html.escape(' '.join(''.join(x.itertext()).split()))
+                if text:
+                    said.setdefault(x.get(XMLLANG) or d.get(XMLLANG), []).append(('• ' if x.tag == 'li' else '') + text)
+    return '<br><br>'.join(said.get('ko') or said.get(None) or []).replace('<br><br>•', '<br>•')
+
+
+def read_flathub(path):
+    apps = []
+    for _, c in ET.iterparse(gzip.open(path)):
+        if c.tag != 'component':
+            continue
+        bundle = c.findtext('bundle') or ''
+        if c.get('type') in ('desktop-application', 'desktop') and bundle.startswith('app/'):
+            name, plain = pick(c, 'name')
+            summary, _ = pick(c, 'summary')
+            developer = c.find('developer')
+            values = {v.get('key'): v.text for v in c.iter('value')}
+            icons = [i.text for i in c.findall('icon') if i.get('type') == 'remote']
+            shots = []
+            for s in c.iter('screenshot'):
+                sizes = {i.get('width'): i.text for i in s.findall('image') if i.get('type') == 'thumbnail' and not i.get(XMLLANG)}
+                shot = sizes.get('752') or sizes.get('624') or sizes.get('1248')
+                if shot:
+                    shots.append(shot)
+            apps.append({
+                'id': bundle.split('/')[1], 'source': 'flathub', 'name': name or plain, 'plain': plain, 'summary': summary,
+                'about': prose(c.findall('description')), 'maker': (pick(developer, 'name')[0] if developer is not None else '') or c.findtext('project_group') or '',
+                'license': c.findtext('project_license') or '', 'verified': values.get('flathub::verification::verified') == 'true',
+                'kind': kind([x.text for x in c.iter('category')]), 'icon': icons[0] if icons else f"{ICONS}/{bundle.split('/')[1]}.png", 'shots': shots[:5],
+                'site': next((u.text for u in c.findall('url') if u.get('type') == 'homepage'), ''), 'launch': '',
+                'words': ' '.join(x.text or '' for x in c.iter('keyword') if x.get(XMLLANG) in (None, 'ko'))})
+        c.clear()
+    return apps
+
+
+def read_ubuntu():
+    import yaml
+    loader = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
+    apps = {}
+    for path in sorted(glob.glob(LISTS), key=lambda p: ('-updates' in p) + 2 * ('-security' in p)):     # 새 것이 앞의 것을 덮음
+        parts = gzip.open(path, 'rt').read().split('\n---\n')
+        media = re.search(r'^MediaBaseUrl: (\S+)', parts[0], re.M)
+        for part in parts:
+            if not part.startswith('Type: desktop-application\n'):
+                continue
+            try:
+                c = yaml.load(part, loader)
+                said = lambda key: ((c.get(key) or {}).get('ko') or (c.get(key) or {}).get('C') or '')
+                icon = next((i['url'] for i in (c.get('Icon') or {}).get('remote', []) if i.get('width') == 128), '')
+                about = said('Description')
+                apps[c['ID']] = {
+                    'id': c['ID'], 'source': 'ubuntu', 'package': c['Package'], 'name': said('Name'), 'plain': c['Name'].get('C', ''), 'summary': said('Summary'),
+                    'about': prose([ET.fromstring(f'<d>{about}</d>')]) if about else '', 'maker': (((c.get('Developer') or {}).get('name') or {}).get('C') or c.get('ProjectGroup') or ''),
+                    'license': c.get('ProjectLicense') or '', 'verified': False, 'kind': kind(c.get('Categories') or []),
+                    'icon': f'{media[1]}/{icon}' if media and icon else '', 'shots': [], 'site': (c.get('Url') or {}).get('homepage', ''),
+                    'launch': (((c.get('Launchable') or {}).get('desktop-id')) or [c['ID']])[0],
+                    'words': ' '.join((c.get('Keywords') or {}).get('C') or [])}
+            except (KeyError, TypeError, ValueError, AttributeError, ET.ParseError, yaml.YAMLError):
+                continue
+    return list(apps.values())
+
+
+def saved(name, build, fresh):
+    """만든 목록을 저장해 두고, 바탕이 바뀌지 않았으면 다시 만들지 않음"""
+    path = os.path.join(CACHE, name)
+    try:
+        with open(path) as f:
+            old = json.load(f)
+        if old['format'] == FORMAT and old['fresh'] == fresh:
+            return old['apps']
+    except (OSError, ValueError, KeyError):
+        pass
+    apps = build()
+    with open(path + '.new', 'w') as f:
+        json.dump({'format': FORMAT, 'fresh': fresh, 'apps': apps}, f, ensure_ascii=False)
+    os.replace(path + '.new', path)
+    return apps
+
+
+def flathub_apps(download):
+    path = os.path.join(CACHE, 'flathub.xml.gz')
+    if download:
+        with urllib.request.urlopen(APPS, timeout=30) as r, open(path + '.new', 'wb') as f:
+            while part := r.read(1 << 18):
+                f.write(part)
+        with gzip.open(path + '.new') as f:              # 받다가 끊긴 파일이면 여기서 오류가 나서 쓰지 않음
+            while f.read(1 << 20):
+                pass
+        os.replace(path + '.new', path)
+    return saved('flathub.json', lambda: read_flathub(path), os.stat(path).st_mtime_ns)
+
+
+def ubuntu_apps():
+    files = sorted(glob.glob(LISTS))
+    if not files:
+        return []
+    return saved('ubuntu.json', read_ubuntu, [[os.path.basename(p), os.stat(p).st_mtime_ns] for p in files])
+
+
+# ---------------------------------------------------------------- 설치 도구
+
+ENV = {**os.environ, 'LC_ALL': 'C.UTF-8', 'TERM': 'xterm', 'COLUMNS': '160'}
+
+
+def output(*command):
+    r = subprocess.run(command, capture_output=True, text=True, env=ENV, timeout=120)
+    if r.returncode:
+        raise Failed(r.stderr.strip())
+    return r.stdout
+
+
+def reason(text):
+    """도구가 남긴 말에서 까닭을 골라 쉬운 말로 바꿈"""
+    low = text.lower()
+    if 'no space left' in low or "don't have enough free space" in low or 'not enough disk' in low or 'min-free-space' in low:
+        return '저장 공간이 부족합니다.'
+    if re.search(r'could ?n.t (?:resolve|connect)|could not resolve|resolve host|timed? ?out|network is unreachable|failed to fetch|name resolution|while downloading', low):
+        return '인터넷 연결을 확인해 주세요.'
+    if 'could not get lock' in low or 'unable to lock' in low:
+        return '다른 설치가 진행 중입니다. 잠시 뒤에 다시 해 주세요.'
+    lines = [x.strip() for x in text.splitlines() if x.strip() and not x.startswith(('pmstatus', 'dlstatus'))]
+    return lines[-1][:160] if lines else '알 수 없는 문제가 생겼습니다.'
+
+
+class Task:
+    """하나의 설치 도구 실행. 진행률을 progress(0~1)로 알려 줌"""
+    def __init__(self, progress):
+        self.progress, self.child, self.stopped = progress, None, False
+
+    def run(self, command, start=0.0, end=1.0):
+        if self.stopped:
+            raise Failed('')
+        ours, theirs = pty.openpty()                      # flatpak은 터미널이 있어야 진행률을 보여 줌
+        self.child = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=theirs, stderr=theirs, env=ENV, start_new_session=True)
+        os.close(theirs)
+        text, tail, best = '', '', 0.0
+        while True:
+            try:
+                part = os.read(ours, 65536).decode('utf-8', 'replace')
+            except OSError:
+                break
+            if not part:
+                break
+            part = re.sub(r'\x1b(?:\[[0-9;?]*[A-Za-z]|[78])', '', part)
+            text = (text + part.replace('\r', '\n'))[-6000:]
+            tail = (tail + part)[-400:]
+            found = self.read(tail)
+            if found is not None and found > best:
+                best = min(found, 1.0)
+                self.progress(start + (end - start) * best)
+        os.close(ours)
+        code = self.child.wait()
+        if self.stopped:
+            raise Failed('')
+        if code:
+            raise Failed(reason(text))
+        self.progress(end)
+
+    @staticmethod
+    def read(tail):
+        apt = re.findall(r'(dl|pm)status:[^\n]*?:(\d+(?:\.\d+)?):', tail)
+        if apt:                                          # 받기가 앞의 절반, 설치가 뒤의 절반
+            stage, percent = apt[-1]
+            return (0.5 if stage == 'pm' else 0) + float(percent) / 200
+        step = re.findall(r'(?:Installing|Updating|Uninstalling)(?: (\d+)/(\d+))?…[^\r\n]*?(\d+)%', tail)
+        if step:
+            i, n, percent = step[-1]
+            return (int(i or 1) - 1 + int(percent) / 100) / int(n or 1)
+        return None
+
+    def stop(self):
+        self.stopped = True
+        if self.child and self.child.poll() is None:
+            os.killpg(self.child.pid, signal.SIGINT)
+
+
+def add_flathub():
+    if 'flathub' not in output('flatpak', 'remotes', '--user', '--columns=name').split():
+        output('flatpak', 'remote-add', '--user', '--if-not-exists', 'flathub', REPO)
+
+
+def installed():
+    have = {}
+    for line in output('flatpak', 'list', '--user', '--app', '--columns=application,version').splitlines():
+        name, _, version = line.partition('\t')
+        if '.' in name:
+            have[name.strip()] = {'version': version.strip(), 'update': False}
+    return have
+
+
+def outdated():
+    return {x.strip() for x in output('flatpak', 'remote-ls', '--user', '--updates', '--columns=application', 'flathub').splitlines() if x.strip()}
+
+
+def ubuntu_installed():
+    try:
+        with open('/var/lib/sonogon-market/apt') as f:
+            return set(f.read().split())
+    except OSError:
+        return set()
+
+
+# ---------------------------------------------------------------- 화면과 이어 주는 부분
+
+class Market(QObject):
+    changed = pyqtSignal()                               # 설치 상태나 진행률이 바뀜
+    listed = pyqtSignal()                                # 앱 목록이 바뀜
+    said = pyqtSignal(str)                               # 아래쪽에 잠깐 보여 줄 말
+    raised = pyqtSignal()
+    _apps = pyqtSignal(str, list)
+    _have = pyqtSignal(dict, set)
+    _step = pyqtSignal(str, float)
+    _done = pyqtSignal(str, str, str)
+
+    def __init__(self):
+        super().__init__()
+        with open(os.path.join(HERE, 'picks.json')) as f:
+            picks = json.load(f)
+        self.hero = picks['hero']
+        self.picks = {p[0]: p[1:] for p in picks['apps']}
+        self.sources = {'flathub': [], 'ubuntu': []}
+        self.apps, self.have, self.apt, self.jobs = {}, {}, set(), {}
+        self.problem, self.busy = '', True
+        self.deep = QSettings('SonogonOS', 'market').value('ubuntu') == '1'         # 우분투 저장소도 보여 줄지
+        self.queue = queue.Queue()
+        self._apps.connect(self.take)
+        self._have.connect(self.know)
+        self._step.connect(self.step)
+        self._done.connect(self.finish)
+        os.makedirs(CACHE, exist_ok=True)
+        threading.Thread(target=self.load, daemon=True).start()
+        threading.Thread(target=self.work, daemon=True).start()
+
+    # ---- 뒤에서 하는 일 (다른 스레드. 화면에는 신호로만 알림)
+
+    def load(self):
+        path = os.path.join(CACHE, 'flathub.xml.gz')
+        old = os.path.exists(path)
+        try:
+            if old:
+                self._apps.emit('flathub', flathub_apps(False))
+        except Exception:
+            old = False
+        self.check()
+        if self.deep:
+            try:
+                self._apps.emit('ubuntu', ubuntu_apps())
+            except Exception as e:
+                print('우분투 목록:', e, file=sys.stderr)
+        problem = ''
+        try:
+            if not old or time.time() - os.path.getmtime(path) > 86400:
+                self._apps.emit('flathub', flathub_apps(True))
+        except Exception as e:
+            print('앱 목록:', e, file=sys.stderr)
+            problem = '' if old else '앱 목록을 받지 못했습니다. 인터넷 연결을 확인해 주세요.'
+        self._apps.emit('end', [problem])
+        self.check(True)
+
+    def check(self, updates=False):
+        try:
+            have = installed()
+            if have and updates:
+                for name in outdated():
+                    if name in have:
+                        have[name]['update'] = True
+            elif have:
+                for name, old in self.have.items():
+                    if name in have and old['update'] and old['version'] == have[name]['version']:
+                        have[name]['update'] = True
+            self._have.emit(have, ubuntu_installed())
+        except Exception as e:
+            print('설치 상태:', e, file=sys.stderr)
+
+    def work(self):
+        while True:
+            key, what, app = self.queue.get()
+            task = self.jobs.get(key, {}).get('task')
+            if task is None:
+                continue
+            problem = ''
+            try:
+                self.perform(task, what, app)
+            except Failed as e:
+                problem = str(e)
+            except Exception as e:
+                problem = str(e) or '알 수 없는 문제가 생겼습니다.'
+            if what == 'ubuntu-list' and not problem and not task.stopped:
+                try:
+                    self._apps.emit('ubuntu', ubuntu_apps())
+                except Exception as e:
+                    problem = f'목록을 읽지 못했습니다. ({e})'
+            else:
+                self.check(what == 'update')
+            self._done.emit(key, 'stopped' if task.stopped else what, problem)
+
+    @staticmethod
+    def perform(task, what, app):
+        if what == 'ubuntu-list':
+            task.run(['pkexec', HELPER, 'refresh'])
+        elif what == 'update':
+            both = bool(ubuntu_installed())
+            task.run(['flatpak', 'update', '--user', '-y'], 0, 0.7 if both else 1)
+            if both:
+                task.run(['pkexec', HELPER, 'upgrade'], 0.7, 1)
+        elif app['source'] == 'ubuntu':
+            task.run(['pkexec', HELPER, 'install' if what == 'install' else 'remove', app['package']])
+        elif what == 'install':
+            add_flathub()
+            task.run(['flatpak', 'install', '--user', '-y', '--or-update', 'flathub', app['id']])
+        else:
+            task.run(['flatpak', 'uninstall', '--user', '-y', app['id']], 0, 0.6)
+            task.run(['flatpak', 'uninstall', '--user', '-y', '--unused'], 0.6, 1)       # 아무도 안 쓰게 된 공통 파일
+
+    # ---- 화면 스레드
+
+    def take(self, source, apps):
+        if source == 'end':
+            self.busy, self.problem = False, apps[0]
+        else:
+            self.sources[source] = apps
+            known = {a['id'].removesuffix('.desktop').lower() for a in self.sources['flathub']}
+            names = {a['plain'].lower() for a in self.sources['flathub']}
+            self.apps = {a['id']: a for a in self.sources['flathub']}
+            for a in self.sources['ubuntu']:             # Flathub에 같은 앱이 있으면 그쪽만
+                if a['id'].removesuffix('.desktop').lower() not in known and a['plain'].lower() not in names:
+                    self.apps[a['id']] = a
+            order = {name: i for i, name in enumerate(self.picks)}
+            for a in self.apps.values():
+                extra = self.picks.get(a['id'])
+                if extra:
+                    a['kind'], a['alias'], a['summary'] = extra[0], extra[1], extra[2]
+                a['find'] = ' '.join((a['name'], a['plain'], a.get('alias', ''))).lower()
+                a['rank'] = (order.get(a['id'], 999), a['source'] != 'flathub', not a['verified'], a['plain'].lower())
+        self.listed.emit()
+        self.changed.emit()
+
+    def know(self, have, apt):
+        self.have, self.apt = have, apt
+        self.changed.emit()
+
+    def step(self, key, value):
+        if key in self.jobs:
+            self.jobs[key]['progress'] = value
+            self.changed.emit()
+
+    def finish(self, key, what, problem):
+        self.jobs.pop(key, None)
+        name = self.apps.get(key, {}).get('name', key)
+        if what != 'stopped':
+            done = {'install': f'{name} 설치를 마쳤습니다.', 'remove': f'{name} 앱을 지웠습니다.', 'update': '업데이트를 마쳤습니다.', 'ubuntu-list': '우분투 저장소의 앱도 보여 드립니다.'}
+            fail = {'install': f'{name} 설치 실패', 'remove': f'{name} 삭제 실패', 'update': '업데이트 실패', 'ubuntu-list': '목록 받기 실패'}
+            self.said.emit(f'{fail[what]}: {problem}' if problem else done[what])
+            if what == 'ubuntu-list':
+                self.deep = not problem
+                QSettings('SonogonOS', 'market').setValue('ubuntu', '1' if self.deep else '0')
+        self.listed.emit()
+        self.changed.emit()
+
+    def start(self, key, what, app=None):
+        if key in self.jobs:
+            return
+        task = Task(lambda value: self._step.emit(key, value))
+        self.jobs[key] = {'task': task, 'progress': 0.0, 'what': what}
+        self.queue.put((key, what, app))
+        self.changed.emit()
+
+    def is_here(self, app):
+        return app['package'] in self.apt or os.path.exists('/usr/share/applications/' + app['launch']) if app['source'] == 'ubuntu' else app['id'] in self.have
+
+    @staticmethod
+    def card(app):
+        return {k: app[k] for k in ('id', 'name', 'summary', 'icon', 'verified', 'kind', 'source')}
+
+    loading = pyqtProperty(bool, lambda self: self.busy and not self.apps, notify=listed)
+    trouble = pyqtProperty(str, lambda self: self.problem, notify=listed)
+    ubuntu = pyqtProperty(bool, lambda self: self.deep, notify=listed)
+    updates = pyqtProperty(int, lambda self: sum(x['update'] for x in self.have.values()), notify=changed)
+    kinds = pyqtProperty('QStringList', lambda self: ['인터넷', '문서', '사진·영상', '음악', '게임', '공부', '도구'], constant=True)
+
+    @pyqtSlot(result='QVariantList')
+    def heroes(self):
+        return [self.card(self.apps[i]) for i in self.hero if i in self.apps]
+
+    @pyqtSlot(str, result='QVariantList')
+    def picked(self, name):
+        return [self.card(self.apps[i]) for i, p in self.picks.items() if i in self.apps and p[0] == name]
+
+    @pyqtSlot(str, result='QVariantList')
+    def of_kind(self, name):
+        return [self.card(a) for a in sorted((a for a in self.apps.values() if a['kind'] == name), key=lambda a: a['rank'])]
+
+    @pyqtSlot(str, result='QVariantList')
+    def search(self, text):
+        text = ' '.join(text.lower().split())
+        bare, words, found = text.replace(' ', ''), text.split(), []
+        if not bare:
+            return []
+        for a in self.apps.values():
+            name, full = a['find'], None
+            if a['name'].lower().startswith(text) or a['plain'].lower().startswith(text):
+                full = 0
+            elif all(w in name for w in words) or bare in name.replace(' ', ''):
+                full = 1
+            elif all(w in f"{name} {a['summary']} {a['words']} {a['maker']}".lower() for w in words):
+                full = 2
+            if full is not None:
+                found.append((full, a['rank'], a))
+        found.sort(key=lambda x: x[:2])
+        return [self.card(a) for *_, a in found[:300]]
+
+    @pyqtSlot(result='QVariantList')
+    def mine(self):
+        out = []
+        for name, x in self.have.items():
+            app = self.apps.get(name) or {'id': name, 'name': name.rsplit('.', 1)[-1], 'summary': '', 'icon': '', 'verified': False, 'kind': '', 'source': 'flathub'}
+            out.append({**self.card(app), 'update': x['update'], 'version': x['version']})
+        for a in self.apps.values():
+            if a['source'] == 'ubuntu' and a['package'] in self.apt:
+                out.append({**self.card(a), 'update': False, 'version': ''})
+        return sorted(out, key=lambda a: (not a['update'], a['name'].lower()))
+
+    @pyqtSlot(str, result='QVariantMap')
+    def detail(self, key):
+        a = self.apps.get(key)
+        if not a:
+            return {}
+        free = not re.search(r'proprietary|^$', a['license'], re.I)
+        text = a['license'] or '적혀 있지 않음'
+        text = re.sub(r'LicenseRef-proprietary(=\S*)?', '비공개 (만든 곳의 약관을 따름)', text)
+        return {**self.card(a), 'about': a['about'], 'maker': a['maker'], 'license': text, 'free': free, 'shots': a['shots'],
+                'site': a['site'] if (a['site'] or '').startswith(('https://', 'http://')) else ''}
+
+    @pyqtSlot(str, result='QVariantMap')
+    def state(self, key):
+        """단추가 보여 줄 상태: get, wait, work, open"""
+        job, app = self.jobs.get(key), self.apps.get(key)
+        if job:
+            return {'now': 'work' if job['progress'] else 'wait', 'progress': job['progress'], 'what': job['what'], 'update': False, 'mine': True}
+        here = key in self.have or bool(app and self.is_here(app))
+        return {'now': 'open' if here else 'get', 'progress': 0.0, 'what': '', 'update': bool(self.have.get(key, {}).get('update')),
+                'mine': key in self.have or bool(app and app.get('package') in self.apt)}
+
+    @pyqtSlot(str)
+    def install(self, key):
+        if key in self.apps:
+            self.start(key, 'install', self.apps[key])
+
+    @pyqtSlot(str)
+    def remove(self, key):
+        self.start(key, 'remove', self.apps.get(key) or {'id': key, 'source': 'flathub'})
+
+    @pyqtSlot()
+    def update_all(self):
+        self.start('update', 'update')
+
+    @pyqtSlot()
+    def add_ubuntu(self):
+        self.start('ubuntu-list', 'ubuntu-list')
+
+    @pyqtSlot()
+    def retry(self):
+        if not self.busy:
+            self.busy, self.problem = True, ''
+            self.listed.emit()
+            threading.Thread(target=self.load, daemon=True).start()
+
+    @pyqtSlot(str)
+    def cancel(self, key):
+        """우분투 저장소 설치는 중간에 끊으면 망가질 수 있어서 시작 전일 때만 취소됨"""
+        job = self.jobs.get(key)
+        app = self.apps.get(key, {})
+        if not job:
+            return
+        if job['progress'] and (app.get('source') == 'ubuntu' or job['what'] != 'install'):
+            self.said.emit('지금은 멈출 수 없습니다. 끝날 때까지 기다려 주세요.')
+        else:
+            job['task'].stop()
+
+    @pyqtSlot(str)
+    def open(self, key):
+        app = self.apps.get(key)
+        command = ['gio', 'launch', '/usr/share/applications/' + app['launch']] if app and app['source'] == 'ubuntu' else ['flatpak', 'run', '--user', key]
+        self.said.emit(f"{app['name'] if app else key} 여는 중입니다.")
+        subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    @pyqtSlot(str)
+    def visit(self, address):
+        if address.startswith(('https://', 'http://')):
+            QDesktopServices.openUrl(QUrl(address))
+
+    @pyqtSlot(result=bool)
+    def working(self):
+        return bool(self.jobs)
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName('소노곤 마켓')
+    app.setDesktopFileName('sonogon-market')
+    app.setWindowIcon(QIcon.fromTheme('sonogon-market'))
+    before = QLocalSocket()                              # 이미 열려 있으면 그 창을 앞으로
+    before.connectToServer('sonogon-market')
+    if before.waitForConnected(200):
+        return 0
+    QLocalServer.removeServer('sonogon-market')
+    server = QLocalServer()
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+    server.listen('sonogon-market')
+    QNetworkProxyFactory.setUseSystemConfiguration(True)
+    market = Market()
+    server.newConnection.connect(market.raised.emit)
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty('market', market)
+    engine.load(QUrl.fromLocalFile(os.path.join(HERE, 'Main.qml')))
+    if not engine.rootObjects():
+        return 1
+    code = app.exec()
+    del engine
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

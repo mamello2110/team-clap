@@ -1,0 +1,80 @@
+#!/usr/bin/python3 -I
+"""소노곤 마켓이 우분투 저장소의 앱을 설치하거나 지울 때 쓰는 관리자 도구 (pkexec로 실행).
+화면이 있는 앱으로 저장소에 등록된 것만 설치하고, 마켓이 설치한 것만 지웁니다.
+
+  market-apt refresh | install <패키지> | remove <패키지> | upgrade
+"""
+import glob
+import gzip
+import os
+import re
+import subprocess
+import sys
+
+RECORD = '/var/lib/sonogon-market/apt'                   # 마켓이 설치한 패키지 목록
+QUIET = ['-o', 'Dpkg::Options::=--force-confold', '-o', 'DPkg::Lock::Timeout=120', '-o', 'APT::Status-Fd=1']
+
+
+def recorded():
+    try:
+        with open(RECORD) as f:
+            return f.read().split()
+    except FileNotFoundError:
+        return []
+
+
+def record(names):
+    os.makedirs(os.path.dirname(RECORD), exist_ok=True)
+    with open(RECORD + '.new', 'w') as f:
+        f.write(''.join(n + '\n' for n in sorted(set(names))))
+    os.replace(RECORD + '.new', RECORD)
+
+
+def is_app(package):
+    for path in glob.glob('/var/lib/apt/lists/*_dep11_Components-amd64.yml.gz'):
+        with gzip.open(path, 'rt') as f:
+            for part in f.read().split('\n---\n'):
+                if part.startswith('Type: desktop-application\n') and f'\nPackage: {package}\n' in part:
+                    return True
+    return False
+
+
+def apt(*args):
+    env = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'DEBIAN_FRONTEND': 'noninteractive', 'LC_ALL': 'C.UTF-8', 'HOME': '/root'}
+    return subprocess.run(['/usr/bin/apt-get', '-y', '-q', *QUIET, *args], env=env, stdin=subprocess.DEVNULL).returncode
+
+
+def main(args):
+    if args == ['refresh']:
+        icons = [x for n in ('icons-small', 'icons', 'icons-hidpi', 'icons-large', 'icons-large-hidpi')
+                 for x in ('-o', f'Acquire::IndexTargets::deb::DEP-11-{n}::DefaultEnabled=false')]
+        # 크롬처럼 따로 더해진 저장소의 문제로 실패하지 않게, 우분투 저장소만 새로 받음
+        only = ['-o', 'Dir::Etc::sourcelist=sources.list.d/ubuntu.sources', '-o', 'Dir::Etc::sourceparts=-', '-o', 'APT::Get::List-Cleanup=0']
+        return apt(*icons, *only, 'update')
+    if args == ['upgrade']:
+        names = recorded()
+        return apt('install', '--only-upgrade', *names) if names else 0
+    if len(args) != 2 or not re.fullmatch(r'[a-z0-9][a-z0-9+.-]+', args[1]):
+        sys.exit('잘못된 요청입니다.')
+    what, package = args
+    if what == 'install':
+        if not is_app(package):
+            sys.exit('저장소에 등록된 앱이 아닙니다.')
+        # '-'로 끝나는 이름은 apt가 '지우기'로 읽으므로 is_app에서 걸러짐
+        before = subprocess.run(['/usr/bin/dpkg-query', '-W', '-f', '${db:Status-Status}', package], capture_output=True, text=True).stdout
+        code = apt('install', '--no-remove', package)
+        if code == 0 and before != 'installed':          # 원래 있던 프로그램은 마켓에서 지울 수 없게 함
+            record([*recorded(), package])
+        return code
+    if what == 'remove':
+        if package not in recorded():
+            sys.exit('마켓에서 설치한 앱이 아닙니다.')
+        code = apt('remove', '--autoremove', package)
+        if code == 0:
+            record(n for n in recorded() if n != package)
+        return code
+    sys.exit('잘못된 요청입니다.')
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

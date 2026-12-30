@@ -8,22 +8,63 @@ printf '[Daemon]\nTheme=sonogon\nShowDelay=0\n' > /etc/plymouth/plymouthd.conf
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/sonogon/sonogon.plymouth 500 >/dev/null
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/sonogon/sonogon.plymouth >/dev/null
 
-# 이름 (패키지 도구가 쓰는 항목은 그대로 둠)
-sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="SonogonOS 2.2 (Ubuntu 26.04 LTS)"/' /usr/lib/os-release
-printf 'SonogonOS \\n \\l\n\n' > /etc/issue
+# 이름: 다른 회사의 상표를 쓰지 않음. 원래 파일은 옆으로 옮겨서 업데이트가 와도 우리 이름이 남게 함
+divert() { dpkg-divert --list "$1" | grep -q . || dpkg-divert --quiet --local --rename --divert "$1.original" --add "$1"; }
+for f in /usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net /etc/legal /etc/xdg/kicker-extra-favoritesrc /etc/xdg/kcm-about-distrorc; do divert $f; done
+cat > /usr/lib/os-release <<'EOF'
+PRETTY_NAME="SonogonOS 2.3"
+NAME="SonogonOS"
+VERSION_ID="2.3"
+VERSION="2.3"
+VERSION_CODENAME=resolute
+ID=sonogonos
+ID_LIKE="ubuntu debian"
+UBUNTU_CODENAME=resolute
+LOGO=sonogon
+EOF
+printf 'DISTRIB_ID=SonogonOS\nDISTRIB_RELEASE=2.3\nDISTRIB_CODENAME=resolute\nDISTRIB_DESCRIPTION="SonogonOS 2.3"\n' > /etc/lsb-release
+printf 'SonogonOS \\n \\l\n\n' > /etc/issue; echo SonogonOS > /etc/issue.net
+printf '\n각 프로그램의 라이선스는 /usr/share/doc/*/copyright 에 있습니다. 보증은 없습니다.\n\n' > /etc/legal
+mv /etc/xdg/kicker-extra-favoritesrc.sonogon /etc/xdg/kicker-extra-favoritesrc
+cp /tmp/kcm-about-distrorc /etc/xdg/kcm-about-distrorc
+chmod -x /etc/update-motd.d/{10-help-text,50-motd-news,91-contract-ua-esm-status,91-release-upgrade,95-hwe-eol} 2>/dev/null || true
+# 자동 보안 업데이트는 배포판 이름으로 저장소를 고르므로, 바뀐 이름 대신 저장소의 이름을 바로 적음
+sed -i 's/\${distro_id}/Ubuntu/g' /etc/apt/apt.conf.d/50unattended-upgrades
+: > /etc/apt/sources.list                               # sources.list.d/ubuntu.sources와 겹침
+
+# 다른 배포판의 로고, 배경화면, 테마를 빼고, 업데이트가 와도 다시 들어오지 않게 함
+{
+    echo '# SonogonOS: 다른 배포판의 상표가 든 그림과 테마'
+    while read -r path; do
+        rm -rf $path; echo "path-exclude=$path"; case $path in *.*) ;; *) echo "path-exclude=$path/*" ;; esac
+    done <<'EOF'
+/usr/share/wallpapers/Kubuntu*
+/usr/share/plasma/look-and-feel/org.kubuntu*
+/usr/share/plasma/desktoptheme/kubuntu*
+/usr/share/plasma/avatars/kubuntu-bug.png
+/usr/share/sddm/themes/kubuntu*
+/usr/share/sddm/themes/ubuntu-theme
+/usr/share/plymouth/themes/kubuntu*
+/usr/share/konsole/kubuntu*.*
+/usr/share/pixmaps/ubuntu-logo*.*
+/usr/share/pixmaps/kubuntu-logo.png
+/usr/share/icons/breeze/places/16/start-here-kubuntu.*
+/usr/share/icons/breeze-dark/places/16/start-here-kubuntu.*
+/usr/share/icons/hicolor/scalable/places/start-here-kubuntu.*
+/usr/share/icons/hicolor/scalable/apps/kubuntu-*.*
+/usr/share/kubuntu-default-settings/kubuntu_*.svg
+EOF
+} > /etc/dpkg/dpkg.cfg.d/sonogon
 
 # 원래 배포판의 바탕화면 바로가기와 라이브 세션 항목을 숨김
 rm -f /etc/skel/Desktop/*kubuntu* /etc/skel/Desktop/*kfocus* /usr/share/wayland-sessions/kubuntu-live-environment.desktop
 rmdir /etc/skel/Desktop 2>/dev/null || true
 mkdir -p /usr/local/share/applications
-for app in org.kubuntu.web.home org.kubuntu.restore-desktop-links org.kfocus.web.howtos \
+for app in org.kubuntu.web.home org.kubuntu.restore-desktop-links org.kfocus.web.howtos org.kubuntu.manage-software \
            org.kubuntu.driver-manager org.fcitx.fcitx5-migrator org.fcitx.fcitx5-qt6-gui-wrapper org.fcitx.Fcitx5; do
     [ -e "/usr/share/applications/$app.desktop" ] || continue
     sed '/^NoDisplay=/d; s/^\[Desktop Entry\]$/&\nNoDisplay=true/' "/usr/share/applications/$app.desktop" > "/usr/local/share/applications/$app.desktop"
 done
-# 한국어 이름이 없는 메뉴
-app=/usr/share/applications/org.kubuntu.manage-software.desktop
-[ -e "$app" ] && sed "s|^Name=.*|&\nName[ko]=프로그램 설치|" "$app" > /usr/local/share/applications/org.kubuntu.manage-software.desktop
 rm -f /etc/xdg/autostart/{geoclue-demo-agent,spice-vdagent,kup-daemon,orca-autostart,im-launch}.desktop
 
 # 잠금 화면: 원래 파일은 옆으로 옮겨서, 업데이트가 와도 우리 화면이 남게 함 (우리 파일은 layer/에서 다시 복사됨)

@@ -53,7 +53,15 @@ build/all.sh <작업> <출력 폴더>                   # 꾸미기, 시동 파�
 
 ## 라이선스와 이름
 
-우분투·KDE·리눅스 프로그램은 각자의 라이선스를 따르며, 설치 프로그램이 우분투 공식 서버에서 직접 받습니다. Google Chrome은 구글의 프로그램이라 이 저장소와 EXE에 들어 있지 않고, 사용자의 PC가 구글 서버에서 받습니다. SonogonOS는 Canonical, KDE, Google, Microsoft와 관계가 없습니다.
+- 우리가 만든 부분은 GPL 3판 또는 그 이후 판입니다 (`LICENSE`). PyQt6가 GPL이라 이것을 쓰는 프로그램도 GPL이어야 합니다.
+- 우분투 본체, 커널, 부팅 파일, Google Chrome은 EXE에 들어 있지 않고 사용자의 PC가 각 공식 서버에서 받습니다.
+- EXE 안의 다른 사람의 프로그램(한글 입력기, Flatpak, 시동 파일의 도구)은 `build/legal.py`가 버전과 소스 코드 주소를 적어 `라이선스.txt`로 만듭니다. **배포할 때는 `라이선스.txt`와 `소스코드.zip`을 EXE와 함께 주세요.** 널리 배포할 때는 `build/sources.sh`로 받은 소스도 같은 곳에 올려 두는 것이 안전합니다.
+- `build/dress.sh`가 우분투와 쿠분투의 이름, 로고, 배경화면, 테마를 뺍니다. 바탕이 무엇인지는 'SonogonOS 정보'에 사실로만 적습니다.
+- SonogonOS는 Canonical, KDE, Google, Microsoft, Oracle, Flathub와 관계가 없습니다.
+
+## 소노곤 마켓
+
+`usr/lib/sonogon/market`(PyQt6 + QML). Flathub 앱은 사용자 폴더에 Flatpak으로, 우분투 저장소의 앱은 `market-apt`(pkexec)로 설치합니다. `market-apt`는 저장소에 등록된 화면 있는 앱만 설치하고 마켓이 설치한 것만 지웁니다. 추천 목록은 `usr/share/sonogon/market/picks.json`.
 
 ## 버추얼박스용: SonogonOS-VirtualBox.exe
 

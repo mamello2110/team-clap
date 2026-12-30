@@ -6,12 +6,13 @@ L=$(realpath "$(dirname "$0")/.."); W=$(realpath "$1"); mkdir -p "$2"; O=$(realp
 "$L/build/chroot.sh" "$W" true                       # 작업 층을 겹쳐 놓음
 mkdir -p "$W/root/tmp/boot"
 cp -r --no-preserve=ownership "$L/layer/." "$W/root/"
-cp "$L"/build/{dress,initrd}.sh "$W/root/tmp/"; cp "$L/boot/init" "$W/root/tmp/boot/"
+cp "$L"/build/{dress,initrd}.sh "$W/root/tmp/"; cp "$L/boot/init" "$W/root/tmp/boot/"; cp "$L/layer/etc/xdg/kcm-about-distrorc" "$W/root/tmp/"
 gcc -static -Os -Wall -Wextra -s -o "$W/root/tmp/boot/sonogon-map" "$L/boot/map.c"
 "$L/build/chroot.sh" "$W" bash /tmp/dress.sh
-"$L/build/chroot.sh" "$W" bash /tmp/initrd.sh /tmp/boot /tmp/initrd.img & initrd=$!
+"$L/build/chroot.sh" "$W" bash /tmp/initrd.sh /tmp/boot /tmp/initrd.img
+python3 "$L/build/legal.py" "$W" "$W/root/tmp/initrd.packages" "$O"
 "$L/build/layer.sh" "$W" "$O/sonogon.squashfs"
-wait $initrd; cp "$W/root/tmp/initrd.img" "$O/"
+cp "$W/root/tmp/initrd.img" "$O/"
 "$L/windows/build.sh" "$O/sonogon.squashfs" "$O/initrd.img" "$O/SonogonOS.exe"
 mkdir -p "$O/vbox"; python3 "$L/build/esp.py" "$O/initrd.img" "$O/vbox"
 "$L/windows/build.sh" "$O/sonogon.squashfs" "$O/vbox/esp.img" "$O/SonogonOS-VirtualBox.exe"

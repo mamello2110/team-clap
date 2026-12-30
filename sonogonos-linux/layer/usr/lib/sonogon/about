@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+"""SonogonOS 정보: 버전과 라이선스 안내, 소스 코드를 받는 곳"""
+import re
+import sys
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFont, QIcon
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget
+
+LEGAL = '/usr/share/sonogon/legal/'
+
+
+def read(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return f.read()
+    except OSError:
+        return '파일을 찾지 못했습니다: ' + path
+
+
+app = QApplication(sys.argv)
+app.setApplicationName('SonogonOS 정보')
+app.setDesktopFileName('sonogon-about')
+app.setWindowIcon(QIcon.fromTheme('sonogon'))
+window = QWidget()
+window.setWindowTitle('SonogonOS 정보')
+window.resize(760, 560)
+page = QVBoxLayout(window)
+page.setContentsMargins(20, 20, 20, 20)
+page.setSpacing(16)
+top = QHBoxLayout()
+top.setSpacing(16)
+mark = QLabel()
+mark.setPixmap(QIcon.fromTheme('sonogon').pixmap(64, 64))
+top.addWidget(mark)
+version = re.search(r'^VERSION_ID="?([^"\n]+)', read('/etc/os-release'), re.M)
+name = QLabel(f'<span style="font-size:20pt;font-weight:600">SonogonOS {version[1] if version else ""}</span><br>Ubuntu 26.04 LTS와 KDE Plasma를 바탕으로 만든 독립 프로젝트')
+top.addWidget(name, 1)
+page.addLayout(top)
+tabs = QTabWidget()
+for title, path in (('라이선스 안내', LEGAL + 'notice.txt'), ('소스 코드', LEGAL + 'sources.txt'), ('GPL 3판 전문', '/usr/share/common-licenses/GPL-3')):
+    text = QPlainTextEdit(read(path))
+    text.setReadOnly(True)
+    text.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+    if path.endswith('GPL-3'):
+        text.setFont(QFont('monospace', 9))
+    tabs.addTab(text, title)
+page.addWidget(tabs)
+window.show()
+sys.exit(app.exec())

@@ -2,6 +2,6 @@
 LogoPath=/usr/share/icons/hicolor/scalable/apps/sonogon.svg
 Name=SonogonOS
 UseOSReleaseVersion=false
-Version=2.0
-Variant=Kubuntu 26.04 LTS 기반
+Version=2.3
+Variant=Ubuntu 26.04 LTS 기반의 독립 프로젝트
 Website=

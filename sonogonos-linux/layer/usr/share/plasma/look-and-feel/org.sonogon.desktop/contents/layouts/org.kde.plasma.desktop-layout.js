@@ -1,4 +1,4 @@
-// 작업 표시줄: 쿠분투의 기본 구성에, 밝고 둥글고 바닥에서 살짝 뜬 얇은 모양.
+// 작업 표시줄: 바탕 시스템의 기본 구성에, 밝고 둥글고 바닥에서 살짝 뜬 얇은 모양.
 // 메뉴 버튼 그림은 우리 마크(로고 + 네모 S).
 loadTemplate('org.kubuntu.desktop.defaultPanel');
 
@@ -13,7 +13,7 @@ for (const panel of panels()) {
         }
         if (widget.type === 'org.kde.plasma.icontasks') {      // 맨 앞에 소노곤 AI
             widget.currentConfigGroup = ['General'];
-            const now = String(widget.readConfig('launchers', '')).split(',').filter(x => x);
+            const now = String(widget.readConfig('launchers', '')).split(',').filter(x => x).map(x => /manage-software|discover/.test(x) ? 'applications:sonogon-market.desktop' : x);
             widget.writeConfig('launchers', ['applications:sonogon-ai.desktop', ...now]);
         }
         if (widget.type === 'org.kde.plasma.digitalclock') {

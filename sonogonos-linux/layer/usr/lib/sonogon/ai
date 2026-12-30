@@ -30,7 +30,7 @@ SERVICES = {'Claude': ('https://claude.ai/new', '?q='), 'ChatGPT': ('https://cha
 APPS = [  # 부르는 이름들, 프로그램
     ('크롬|브라우저|인터넷 ?창|chrome', 'google-chrome'), ('꾸미기', 'sonogon-customize'), ('시스템 ?설정|설정', 'systemsettings'),
     ('내 ?파일|파일 ?관리자|탐색기|폴더|돌핀', 'org.kde.dolphin'), ('계산기', 'org.kde.kcalc'), ('메모장|텍스트 ?편집기|케이트', 'org.kde.kate'),
-    ('터미널|명령 ?창|콘솔', 'org.kde.konsole'), ('프로그램 ?설치|앱 ?스토어|스토어', 'org.kubuntu.manage-software'), ('작업 ?관리자|시스템 ?모니터', 'org.kde.plasma-systemmonitor'),
+    ('터미널|명령 ?창|콘솔', 'org.kde.konsole'), ('프로그램 ?설치|앱 ?스토어|스토어|소노곤 ?마켓|앱 ?마켓|마켓', 'sonogon-market'), ('작업 ?관리자|시스템 ?모니터', 'org.kde.plasma-systemmonitor'),
     ('워드|문서 ?작성|한글 ?문서|라이터', 'libreoffice-writer'), ('엑셀|스프레드시트', 'libreoffice-calc'), ('파워 ?포인트|피피티|ppt|발표 ?자료', 'libreoffice-impress'),
     ('음악 ?앱|음악 ?재생기|엘리사', 'org.kde.elisa'), ('동영상 ?재생기|하루나', 'org.kde.haruna'), ('사진 ?앱|사진 ?보기', 'org.kde.gwenview')]
 SITES = [('유튜브|youtube', 'https://www.youtube.com/'), ('네이버|naver', 'https://www.naver.com/'), ('구글|google', 'https://www.google.com/'), ('지메일|gmail', 'https://mail.google.com/'),
@@ -449,19 +449,22 @@ class Window(QWidget):
 
 
 def pin():
-    """전에 설치한 컴퓨터의 작업 표시줄에도 버튼을 한 번 추가함. 사용자가 뺀 뒤에는 다시 넣지 않음"""
+    """전에 설치한 컴퓨터의 작업 표시줄에도 소노곤 AI와 마켓 버튼을 한 번 추가함. 사용자가 뺀 뒤에는 다시 넣지 않음"""
     saved = QSettings('SonogonOS', 'ai')
-    if saved.value('pinned'):
-        return
-    for _ in range(60):
+    names = [n for key, n in (('pinned', 'sonogon-ai'), ('market', 'sonogon-market')) if not saved.value(key)]
+    for _ in range(60 if names else 0):
         try:
-            if look.shell('''for (const p of panels()) for (const w of p.widgets()) if (w.type === 'org.kde.plasma.icontasks') {
+            if look.shell('const add = ' + json.dumps(names) + ''';
+            for (const p of panels()) for (const w of p.widgets()) if (w.type === 'org.kde.plasma.icontasks') {
                 w.currentConfigGroup = ['General'];
-                const now = String(w.readConfig('launchers', '')).split(',').filter(x => x);
-                if (!now.some(x => x.includes('sonogon-ai'))) w.writeConfig('launchers', ['applications:sonogon-ai.desktop', ...now]);
+                let now = String(w.readConfig('launchers', '')).split(',').filter(x => x);
+                if (add.includes('sonogon-market')) now = now.map(x => /manage-software/.test(x) ? 'applications:sonogon-market.desktop' : x);
+                for (const n of add) if (!now.some(x => x.includes(n))) now.splice(n === 'sonogon-ai' ? 0 : 2, 0, 'applications:' + n + '.desktop');
+                w.writeConfig('launchers', now);
                 print('ok');
             }''').startswith('ok'):
-                return saved.setValue('pinned', 1)
+                saved.setValue('pinned', 1)
+                return saved.setValue('market', 1)
         except Exception:
             pass
         time.sleep(2)

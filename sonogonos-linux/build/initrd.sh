@@ -49,6 +49,11 @@ for m in $want; do modprobe -S "$KV" --show-depends "$m" 2>/dev/null | awk '$1==
     case $f in *.zst) zstd -qdc "$f" > "$t" ;; *) cp "$f" "$t" ;; esac
 done
 cp $M/modules.{builtin,builtin.modinfo,order} "$D$M/"
+# 라이선스 안내에 적을, 여기에 든 프로그램의 목록 (옛 위치 /lib, /sbin, /bin으로 등록된 것도 찾음)
+(cd "$D" && find usr -type f -not -name '*.ko') | sed 's#^#/#; p; s#^/usr/\(lib\|sbin\|bin\)/#/\1/#' > "$OUT.files"
+printf '%s\n' /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf "$M/modules.builtin" "/lib/modules/$KV/modules.builtin" >> "$OUT.files"
+{ xargs dpkg -S < "$OUT.files" 2>/dev/null || true; } | grep -v '^diversion' | sed 's/: .*//; s/, /\n/g' | sed 's/:amd64$//' | sort -u > "${OUT%.img}.packages"
+rm "$OUT.files"
 depmod -b "$D" "$KV"
 rm -f "$D$M"/modules.{alias,dep,symbols}  # 이진 색인만 있으면 됨
 echo "드라이버 $(find "$D$M" -name '*.ko' | wc -l)개, 풀린 크기 $(du -sm "$D" | cut -f1)MB"

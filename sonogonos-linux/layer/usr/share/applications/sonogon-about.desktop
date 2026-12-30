@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=About SonogonOS
+Name[ko]=SonogonOS 정보
+Comment[ko]=버전, 라이선스, 소스 코드
+Keywords=about;license;정보;버전;라이선스;저작권;
+Icon=sonogon
+Exec=/usr/lib/sonogon/about
+Terminal=false
+Categories=System;
