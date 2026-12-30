@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lock and Password
+Name[ko]=잠금과 암호
+Comment[ko]=암호를 정하고 화면이 언제 잠길지 고르기
+Keywords=password;lock;암호;비밀번호;잠금;
+Icon=preferences-desktop-user-password
+Exec=/usr/lib/sonogon/lock-settings
+Terminal=false
+Categories=Settings;

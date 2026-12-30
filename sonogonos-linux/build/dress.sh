@@ -12,17 +12,17 @@ update-alternatives --set default.plymouth /usr/share/plymouth/themes/sonogon/so
 divert() { dpkg-divert --list "$1" | grep -q . || dpkg-divert --quiet --local --rename --divert "$1.original" --add "$1"; }
 for f in /usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net /etc/legal /etc/xdg/kicker-extra-favoritesrc /etc/xdg/kcm-about-distrorc; do divert $f; done
 cat > /usr/lib/os-release <<'EOF'
-PRETTY_NAME="SonogonOS 2.3"
+PRETTY_NAME="SonogonOS 2.3.1"
 NAME="SonogonOS"
-VERSION_ID="2.3"
-VERSION="2.3"
+VERSION_ID="2.3.1"
+VERSION="2.3.1"
 VERSION_CODENAME=resolute
 ID=sonogonos
 ID_LIKE="ubuntu debian"
 UBUNTU_CODENAME=resolute
 LOGO=sonogon
 EOF
-printf 'DISTRIB_ID=SonogonOS\nDISTRIB_RELEASE=2.3\nDISTRIB_CODENAME=resolute\nDISTRIB_DESCRIPTION="SonogonOS 2.3"\n' > /etc/lsb-release
+printf 'DISTRIB_ID=SonogonOS\nDISTRIB_RELEASE=2.3.1\nDISTRIB_CODENAME=resolute\nDISTRIB_DESCRIPTION="SonogonOS 2.3.1"\n' > /etc/lsb-release
 printf 'SonogonOS \\n \\l\n\n' > /etc/issue; echo SonogonOS > /etc/issue.net
 printf '\n각 프로그램의 라이선스는 /usr/share/doc/*/copyright 에 있습니다. 보증은 없습니다.\n\n' > /etc/legal
 mv /etc/xdg/kicker-extra-favoritesrc.sonogon /etc/xdg/kicker-extra-favoritesrc

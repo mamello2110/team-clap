@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+Icon=preferences-desktop-user-password
+Exec=/usr/lib/sonogon/lock-settings
+Categories=Qt;KDE;X-KDE-settings-security;
+X-KDE-ServiceTypes=SystemSettingsExternalApp
+X-KDE-System-Settings-Parent-Category=security-privacy
+X-KDE-Weight=1
+X-KDE-Keywords=password,lock,screen
+X-KDE-Keywords[ko]=암호,비밀번호,잠금,화면 잠금,자동 잠금
+Name=Lock and Password
+Name[ko]=잠금과 암호
+Comment=Set a password and choose when the screen locks
+Comment[ko]=암호를 정하고 화면이 언제 잠길지 고릅니다
