@@ -1,0 +1,52 @@
+#!/usr/bin/python3 -I
+"""전체 초기화를 예약하고 다시 시작하는 관리자 도구. '컴퓨터 초기화' 창이 pkexec로 실행합니다.
+실제로 지우는 일은 다음 시동 때 boot/init이 합니다 (쓰고 있는 시스템은 지울 수 없음).
+표준 입력: 지금 암호\0   끝 번호: 0 예약함, 3 암호가 틀림, 5 저장 공간이 열려 있지 않음, 1 그 밖의 문제"""
+import fcntl
+import os
+import pwd
+import subprocess
+import sys
+import time
+
+DATA = '/run/sonogon/data'
+VARS = '/sys/firmware/efi/efivars/%s-8be4df61-93ca-11d2-aa0d-00e098032b8c'
+
+
+def boot_here_again():
+    """PC는 그냥 다시 켜면 윈도우로 가므로, 다음 한 번은 지금 켜진 항목(SonogonOS)으로"""
+    try:
+        with open(VARS % 'BootCurrent', 'rb') as f:
+            now = f.read()[4:6]
+        if len(now) == 2:
+            with open(VARS % 'BootNext', 'wb', buffering=0) as f:
+                f.write(b'\x07\0\0\0' + now)
+    except OSError:
+        pass                                             # 안 되면 다음에 SonogonOS를 켤 때 지워짐
+
+
+def main():
+    user = pwd.getpwuid(int(os.environ['PKEXEC_UID']))
+    if user.pw_uid < 1000 or user.pw_uid >= 60000:
+        return 1
+    parts = sys.stdin.buffer.read(4096).split(b'\0')
+    if len(parts) != 2 or parts[1]:
+        return 1
+    with open('/run/sonogon-password.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        check = subprocess.run(['/usr/sbin/unix_chkpwd', user.pw_name, 'nullok'], input=parts[0] + b'\0', stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if check.returncode:
+            time.sleep(2)
+            return 3
+    if os.path.exists('/run/sonogon/not-saved') or not os.path.ismount(DATA):
+        return 5
+    with open(DATA + '/reset-request', 'w') as f:
+        f.write('1\n')
+        f.flush()
+        os.fsync(f.fileno())
+    boot_here_again()
+    return 1 if subprocess.run(['/usr/bin/systemctl', 'reboot']).returncode else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Reset This Computer
+Name[ko]=컴퓨터 초기화
+Comment[ko]=파일, 앱, 설정을 모두 지우고 처음 상태로 되돌리기
+Keywords=reset;erase;초기화;공장;
+Icon=edit-clear-history
+Exec=/usr/lib/sonogon/reset
+Terminal=false
+Categories=Settings;

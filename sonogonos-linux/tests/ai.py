@@ -11,7 +11,7 @@ CASES = [('다크 모드 켜줘', 'mode True'), ('다크모드로 바꿔줘', 'm
  ('화면 밝기 70%로', 'brightness 70'), ('화면 좀 어둡게 해줘', 'brightness -15'), ('와이파이 꺼줘', 'radio 와이파이 False ?'), ('와이파이 켜줘', 'radio 와이파이 True'), ('블루투스 켜줄래?', 'radio 블루투스 True'),
  ('달력 위젯 추가해줘', 'widget 달력'), ('시계 위젯 넣어줘', 'widget 아날로그 시계'), ('배경화면 바꿔줘', 'wallpaper None'), ('배경화면 파란색으로 바꿔줘', 'wallpaper 파란'), ('배경 원래대로 바꿔줘', 'wallpaper 기본'),
  ('작업 표시줄 위로 옮겨줘', "taskbar p.location = 'top'"), ('작업표시줄 숨겨줘', "taskbar p.hiding = 'autohide'"), ('작업 표시줄 왼쪽으로', "taskbar p.location = 'left'"), ('작업표시줄 작게 해줘', 'taskbar p.height'),
- ('5분 타이머 맞춰줘', 'timer 300'), ('비밀번호 바꿔줘', 'start 잠금과 암호'), ('암호 설정해줘', 'start 잠금과 암호'), ('화면 잠가줘', 'call 화면을 잠갔습니다'), ('네이버 비밀번호 바꾸는 방법', None), ('1시간 30분 뒤에 알려줘', None), ('화면 캡처해줘', 'screenshot'), ('스크린샷', 'screenshot'), ('화면 잠가줘', 'call 화면을 잠갔습니다.'),
+ ('5분 타이머 맞춰줘', 'timer 300'), ('컴퓨터 초기화해줘', 'start 컴퓨터 초기화'), ('비밀번호 바꿔줘', 'start 잠금과 암호'), ('암호 설정해줘', 'start 잠금과 암호'), ('화면 잠가줘', 'call 화면을 잠갔습니다'), ('네이버 비밀번호 바꾸는 방법', None), ('1시간 30분 뒤에 알려줘', None), ('화면 캡처해줘', 'screenshot'), ('스크린샷', 'screenshot'), ('화면 잠가줘', 'call 화면을 잠갔습니다.'),
  ('컴퓨터 꺼줘', 'power logoutAndShutdown ?'), ('컴퓨터 다시 시작해줘', 'power logoutAndReboot ?'), ('유튜브 열어줘', 'open_web'), ('크롬 켜줘', 'open_app 크롬 google-chrome'), ('계산기 열어줘', 'open_app 계산기'),
  ('구글에서 고양이 검색해줘', 'open_web "고양이" 검색 결과를 엽니다. https://www.google.com'), ('유튜브에서 뉴진스 검색', 'open_web "뉴진스" 검색 결과를 엽니다. https://www.youtube'), ('배터리 얼마나 남았어?', 'battery'), ('지금 몇 시야?', '지금은'), ('오늘 무슨 요일이야?', '오늘은'),
  # 실행하면 안 되고 AI로 가야 하는 말

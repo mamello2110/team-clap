@@ -301,6 +301,8 @@ def understand(text):
 
     if has(r'스크린 ?샷|화면 ?(?:을 )?(?:캡처|캡쳐|찍어)|캡처해|캡쳐해'):
         return screenshot, None
+    if re.match(r'(?:컴퓨터|시스템|전체|공장|운영체제)(?:를|을)? ?(?:전체 ?)?초기화', t):
+        return (lambda: start('컴퓨터 초기화', '/usr/lib/sonogon/reset')), None
     if re.match(r'(?:(?:내|컴퓨터|잠금|화면|잠금 ?화면) ?)?(?:암호|비밀번호|비번)(?:를|을)? ?(?:바꿔|바꾸|변경|정해|정하|설정|등록|없애|지워|만들)', t) or has(r'^(?:화면 )?(?:자동 )?잠금 ?(?:설정|시간)'):
         return (lambda: start('잠금과 암호', '/usr/lib/sonogon/lock-settings')), None
     if has(r'화면(?:을)? ?(?:잠가|잠궈|잠금)|^잠금'):

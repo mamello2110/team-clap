@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Sonogon Setup
+Exec=/usr/lib/sonogon/setup
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=1

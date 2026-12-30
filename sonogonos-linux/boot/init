@@ -128,6 +128,17 @@ save() {
     e2fsck -p $dev
     [ $? -lt 4 ] || { picture msg-check; e2fsck -y $dev; [ $? -lt 4 ] || return 1; }
     mount -t ext4 -o rw,noatime $dev $S/data || return 1
+    # 설정의 '컴퓨터 초기화'가 남긴 표시: 저장한 것을 모두 지움. 표시는 맨 끝에 지우므로 도중에 꺼져도 다음에 이어서 지움
+    if [ -e $S/data/reset-request ]; then
+        say "초기화"
+        if find $S/data -mindepth 1 -maxdepth 1 ! -name reset-request ! -name lost+found -exec rm -rf {} + && [ ! -e $S/data/upper ]; then
+            sync; rm -f $S/data/reset-request
+        else
+            umount $S/data && mkfs.ext4 -q -F -m 0 -L sonogon-data -E nodiscard $dev && mount -t ext4 -o rw,noatime $dev $S/data || return 1
+        fi
+        [ "$where" = vm ] && : > $S/first
+    fi
+    [ -d $S/data/upper ] || : > $S/new                # 아직 아무도 쓰지 않은 컴퓨터
     mkdir -p $S/data/upper $S/data/work
 }
 if ! save; then
@@ -141,6 +152,14 @@ fi
 # 4. 겹쳐서 하나로
 mount -t overlay -o "lowerdir=$S/layer:$S/base,upperdir=$S/data/upper,workdir=$S/data/work" sonogon /root || fail msg-files "overlay 실패"
 [ -x /root/usr/lib/systemd/systemd ] || fail msg-files "시스템이 비어 있음"
+
+# 처음 쓰는 컴퓨터: 첫 설정 화면을 띄울 표시. 설정이 끝날 때까지는 켤 때 잠그지 않음
+if [ -e $S/new ] && [ ! -e $S/not-saved ]; then
+    c=/root/home/sonogon/.config
+    : > $c/sonogon-setup
+    printf '[Daemon]\nLockOnStart=false\n' > $c/kscreenlockerrc
+    chown 1000:1000 $c/sonogon-setup $c/kscreenlockerrc
+fi
 
 if [ "$where" = vm ]; then                           # 윈도우로 돌아가는 메뉴는 가상 머신에서 뜻이 없음
     : > $S/vm

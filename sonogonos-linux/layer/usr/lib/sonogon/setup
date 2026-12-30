@@ -1,0 +1,439 @@
+#!/usr/bin/python3
+"""첫 설정: 처음 켰을 때(또는 초기화한 뒤) 한 번만 나오는 화면. 이름, 와이파이, 암호, 화면 색을 정합니다.
+boot/init이 새 컴퓨터에만 ~/.config/sonogon-setup 표시를 남기고, 끝까지 마치면 여기서 지웁니다."""
+import importlib.machinery
+import importlib.util
+import os
+import subprocess
+import sys
+
+from PyQt6.QtCore import QEasingCurve, QPropertyAnimation, QSettings, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPainter
+from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
+                             QStackedWidget, QVBoxLayout, QWidget)
+
+MARK = os.path.expanduser('~/.config/sonogon-setup')
+STYLE = '''
+QWidget { color: #F4F1EE; font-size: 16px; }
+QLabel#head { font-size: 34px; font-weight: 800; }
+QLabel#text { color: #B9B3AE; }
+QLabel#note { color: #FF9A73; font-size: 15px; }
+QLineEdit { background: #242220; border: 1px solid #45403C; border-radius: 12px; padding: 0 16px; min-height: 50px; selection-background-color: #FF5A2C; }
+QLineEdit:focus { border: 2px solid #FF5A2C; }
+QListWidget { background: #242220; border: 1px solid #45403C; border-radius: 12px; padding: 6px; outline: 0; }
+QListWidget::item { min-height: 42px; border-radius: 8px; padding-left: 10px; }
+QListWidget::item:selected { background: #FF5A2C; color: #140A06; }
+QPushButton { background: transparent; border: 1px solid #5A544F; border-radius: 25px; min-height: 48px; padding: 0 28px; }
+QPushButton:hover, QPushButton:focus { border-color: #F4F1EE; }
+QPushButton#main { background: #FF5A2C; border: 1px solid #FF5A2C; color: #140A06; font-weight: 700; }
+QPushButton#main:focus { border: 2px solid #F4F1EE; }
+QPushButton#main:disabled { background: #3A3532; border-color: #3A3532; color: #8C857F; }
+QPushButton#light, QPushButton#dark { border-radius: 18px; min-height: 130px; font-weight: 700; border: 3px solid #45403C; }
+QPushButton#light { background: #F4F1EE; color: #171412; }
+QPushButton#dark { background: #0B0A0A; }
+QPushButton#light:checked, QPushButton#dark:checked { border-color: #FF5A2C; }
+'''
+
+
+def tool(name):
+    """다른 SonogonOS 도구의 기능을 빌려 씀 (.py가 붙지 않은 파일이라 직접 읽음)"""
+    loader = importlib.machinery.SourceFileLoader('sonogon_' + name.replace('-', '_'), '/usr/lib/sonogon/' + name)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+sys.dont_write_bytecode = True
+lock, looks = tool('lock-settings'), tool('customize')
+
+
+def run(*command, seconds=20):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=seconds, env={**os.environ, 'LC_ALL': 'C.UTF-8'})
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(command, 1, '', str(e))
+
+
+class Later(QThread):
+    """오래 걸리는 일을 화면이 멈추지 않게 따로 함"""
+    done = pyqtSignal(object)
+
+    def __init__(self, work, then):
+        super().__init__()
+        self.work = work
+        self.done.connect(then)
+
+    def run(self):
+        try:
+            out = self.work()
+        except Exception as e:
+            print('첫 설정:', e, file=sys.stderr)
+            out = None
+        self.done.emit(out)
+
+
+def networks():
+    """(와이파이 장치가 있는지, 인터넷에 연결됐는지, [(이름, 세기, 암호가 필요한지)])"""
+    kinds = [line.split(':') for line in run('nmcli', '-t', '-f', 'TYPE,STATE', 'device').stdout.splitlines()]
+    online = any(k[0] in ('wifi', 'ethernet') and k[1:2] == ['connected'] for k in kinds)
+    if not any(k[0] == 'wifi' for k in kinds):
+        return False, online, []
+    run('nmcli', 'radio', 'wifi', 'on')
+    found = {}
+    for line in run('nmcli', '-t', '-f', 'SIGNAL,SECURITY,SSID', 'device', 'wifi', 'list', '--rescan', 'yes', seconds=30).stdout.splitlines():
+        signal, security, name = (line.split(':', 2) + ['', ''])[:3]
+        name = name.replace('\\:', ':').replace('\\\\', '\\')
+        if name and int(signal or 0) > found.get(name, (-1,))[0]:
+            found[name] = (int(signal or 0), security not in ('', '--'))
+    return True, online, [(n, s, p) for n, (s, p) in sorted(found.items(), key=lambda i: -i[1][0])]
+
+
+class Page(QWidget):
+    """한 단계. go()는 '다음'을 눌렀을 때: 바로 넘어가면 True"""
+    skip = None
+
+    def __init__(self, window, head, text):
+        super().__init__()
+        self.window_ = window
+        self.box = QVBoxLayout(self)
+        self.box.setContentsMargins(0, 0, 0, 0)
+        self.box.setSpacing(14)
+        for name, words in (('head', head), ('text', text)):
+            w = QLabel(words, objectName=name)
+            w.setWordWrap(True)
+            self.box.addWidget(w)
+        self.box.addSpacing(10)
+        self.note = QLabel('', objectName='note')
+        self.note.setWordWrap(True)
+
+    def end(self):
+        self.box.addWidget(self.note)
+        self.box.addStretch()
+
+    def field(self, hint, secret=False):
+        w = QLineEdit(placeholderText=hint)
+        if secret:
+            w.setEchoMode(QLineEdit.EchoMode.Password)
+        self.box.addWidget(w)
+        return w
+
+    def enter(self):
+        pass
+
+    def ready(self):
+        return True
+
+    def go(self):
+        return True
+
+
+class Welcome(Page):
+    button = '시작하기'
+
+    def __init__(self, window):
+        super().__init__(window, 'SonogonOS에 오신 것을\n환영합니다', '몇 가지만 정하면 바로 쓸 수 있습니다. 1분이면 됩니다.')
+        self.end()
+
+
+class Name(Page):
+    button, skip = '다음', '건너뛰기'
+
+    def __init__(self, window):
+        super().__init__(window, '이름이 무엇인가요?', '잠금 화면과 메뉴에 보일 이름입니다.')
+        self.name = self.field('이름')
+        self.name.setMaxLength(40)
+        self.name.textChanged.connect(window.look)
+        self.end()
+
+    def enter(self):
+        self.name.setFocus()
+
+    def value(self):
+        return ' '.join(self.name.text().split())
+
+    def ready(self):
+        ok = bool(self.value()) and not set(self.value()) & set(':,=')
+        self.note.setText('' if ok or not self.value() else '쌍점(:), 쉼표(,), 등호(=)는 쓸 수 없습니다.')
+        return ok
+
+    def go(self):
+        name = self.value()
+        self.window_.wait(lambda: run('busctl', 'call', 'org.freedesktop.Accounts', f'/org/freedesktop/Accounts/User{os.getuid()}', 'org.freedesktop.Accounts.User', 'SetRealName', 's', name).returncode, self.saved)
+
+    def saved(self, code):
+        if code == 0:
+            self.window_.forward()
+        else:
+            self.note.setText('이름을 저장하지 못했습니다. 다시 하거나 건너뛰어 주세요.')
+
+
+class Network(Page):
+    button, skip = '다음', '건너뛰기'
+
+    def __init__(self, window):
+        super().__init__(window, '인터넷에 연결할까요?', '크롬과 소노곤 마켓, AI는 인터넷이 있어야 쓸 수 있습니다.')
+        self.list = QListWidget()
+        self.list.setMinimumHeight(210)
+        self.list.currentItemChanged.connect(self.chosen)
+        self.box.addWidget(self.list)
+        self.key = self.field('와이파이 암호', True)
+        self.key.textChanged.connect(window.look)
+        self.end()
+        self.online = False
+        self.list.hide()
+        self.key.hide()
+
+    def enter(self):
+        self.note.setText('찾는 중입니다…')
+        self.finding = Later(networks, self.found)
+        self.finding.start()
+
+    def found(self, out):
+        wifi, self.online, names = out or (False, False, [])
+        self.list.clear()
+        for name, signal, closed in names:
+            item = QListWidgetItem(QIcon.fromTheme('network-wireless-signal-' + ('excellent' if signal > 75 else 'good' if signal > 50 else 'ok' if signal > 25 else 'weak')), name)
+            item.setData(Qt.ItemDataRole.UserRole, closed)
+            self.list.addItem(item)
+        self.list.setVisible(bool(names) and not self.online)
+        self.note.setText('이미 인터넷에 연결되어 있습니다.' if self.online else '' if names else '근처에 와이파이가 없습니다.' if wifi else '와이파이 장치를 찾지 못했습니다. 인터넷 선을 꽂거나 건너뛰어 주세요.')
+        self.window_.look()
+
+    def chosen(self, item, _=None):
+        closed = bool(item and item.data(Qt.ItemDataRole.UserRole))
+        self.key.setVisible(closed)
+        self.key.clear()
+        if closed:
+            self.key.setFocus()
+        self.window_.look()
+
+    def ready(self):
+        item = self.list.currentItem()
+        return self.online or bool(item and (not item.data(Qt.ItemDataRole.UserRole) or len(self.key.text()) >= 8))
+
+    def go(self):
+        if self.online:
+            return True
+        item = self.list.currentItem()
+        command = ['nmcli', '--wait', '30', 'device', 'wifi', 'connect', item.text()] + (['password', self.key.text()] if item.data(Qt.ItemDataRole.UserRole) else [])
+        self.note.setText('연결하는 중입니다…')
+        self.window_.wait(lambda: run(*command, seconds=45).returncode, self.connected)
+
+    def connected(self, code):
+        if code == 0:
+            self.online = True
+            self.window_.forward()
+        else:
+            self.note.setText('연결하지 못했습니다. 암호를 확인해 주세요.')
+
+
+class Password(Page):
+    button, skip = '다음', '암호 없이 쓰기'
+
+    def __init__(self, window):
+        super().__init__(window, '암호를 정하세요', '컴퓨터를 켜거나 잠금을 풀 때 씁니다. 잊어버리면 되찾을 수 없으니 꼭 기억해 두세요.')
+        self.one, self.two = self.field('암호 (영문, 숫자, 기호 4글자 이상)', True), self.field('한 번 더', True)
+        for w in (self.one, self.two):
+            w.textChanged.connect(window.look)
+        self.end()
+
+    def enter(self):
+        if lock.has_password():                          # 뒤로 갔다가 돌아온 경우
+            for w in (self.one, self.two):
+                w.hide()
+            self.note.setText('암호를 정했습니다. 나중에 설정의 \'잠금과 암호\'에서 바꿀 수 있습니다.')
+            self.window_.skip.hide()
+        else:
+            self.one.setFocus()
+
+    def ready(self):
+        if self.one.isHidden():
+            return True
+        a, b = self.one.text(), self.two.text()
+        plain = a.isascii() and a.isprintable()
+        self.note.setText('영문, 숫자, 기호로만 정해 주세요.' if not plain else '4글자 이상으로 정해 주세요.' if a and len(a) < 4 else '두 암호가 서로 다릅니다.' if b and a != b else '')
+        return plain and len(a) >= 4 and a == b
+
+    def go(self):
+        if self.one.isHidden():
+            return True
+        self.work = lock.Change('', self.one.text())
+        self.window_.busy(True)
+        self.work.done.connect(self.saved)
+        self.work.start()
+
+    def saved(self, code):
+        self.work.wait()
+        self.window_.busy(False)
+        if code:
+            self.note.setText('암호를 정하지 못했습니다. 다시 하거나 건너뛰어 주세요.')
+            return
+        lock.write('Autolock', 'true')
+        lock.write('Timeout', 10)
+        lock_on_start()
+        self.window_.forward()
+
+
+def lock_on_start():
+    """init이 첫 설정 동안만 꺼 둔 '켤 때 잠그기'를 원래대로"""
+    run('kwriteconfig6', *lock.CONFIG, '--key', 'LockOnStart', '--delete')
+    lock.apply()
+
+
+class Look(Page):
+    button = '다음'
+
+    def __init__(self, window):
+        super().__init__(window, '어떤 화면이 좋으세요?', '나중에 \'꾸미기\'에서 배경화면과 작업 표시줄까지 바꿀 수 있습니다.')
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        self.buttons = {}
+        for name, words, dark in (('light', '밝은 모드', False), ('dark', '어두운 모드', True)):
+            b = QPushButton(words, objectName=name, checkable=True, autoExclusive=True)
+            self.buttons[dark] = b
+            row.addWidget(b)
+        self.buttons[looks.is_dark()].setChecked(True)
+        self.box.addLayout(row)
+        self.end()
+
+    def go(self):
+        dark = self.buttons[True].isChecked()
+        if dark == looks.is_dark():
+            return True
+        self.window_.wait(lambda: looks.set_mode(dark), lambda _: self.window_.forward())
+
+
+class Done(Page):
+    button = 'SonogonOS 시작'
+
+    def __init__(self, window):
+        super().__init__(window, '준비가 끝났습니다', '앱은 \'소노곤 마켓\'에서 받고, 궁금한 것은 \'소노곤 AI\'에게 물어보세요.')
+        self.end()
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('SonogonOS 첫 설정')
+        self.setStyleSheet(STYLE)
+        self.finished = False
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.column = QWidget()
+        self.column.setFixedWidth(520)
+        outer.addSpacing(110)
+        outer.addWidget(self.column)
+        outer.addStretch()
+        box = QVBoxLayout(self.column)
+        box.setContentsMargins(0, 60, 0, 60)
+        box.addStretch(1)
+        self.pages = QStackedWidget()
+        self.pages.setFixedHeight(470)
+        box.addWidget(self.pages)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        self.back, self.skip, self.next = QPushButton('뒤로'), QPushButton(''), QPushButton('', objectName='main')
+        self.back.clicked.connect(lambda: self.show_page(self.pages.currentIndex() - 1))
+        self.skip.clicked.connect(self.forward)
+        self.next.clicked.connect(self.press)
+        for w in (self.back, self.skip):
+            row.addWidget(w)
+        row.addStretch()
+        row.addWidget(self.next)
+        box.addLayout(row)
+        box.addStretch(1)
+        for kind in (Welcome, Name, Network, Password, Look, Done):
+            self.pages.addWidget(kind(self))
+        self.show_page(0)
+
+    def paintEvent(self, _):                             # 바탕화면과 같은 오른쪽 아래의 동그라미
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.fillRect(self.rect(), QColor('#121110'))
+        p.setPen(Qt.PenStyle.NoPen)
+        w, h = self.width(), self.height()
+        for size, color in ((.62, '#371C14'), (.44, '#7D3220'), (.25, '#FF5A2C')):
+            r = int(h * 1.12 * size)
+            p.setBrush(QColor(color))
+            p.drawEllipse(w - r, h - r, r * 2, r * 2)
+
+    def show_page(self, i):
+        self.pages.setCurrentIndex(i)
+        page = self.pages.currentWidget()
+        self.next.setText(page.button)
+        self.back.setVisible(0 < i)
+        self.skip.setVisible(bool(page.skip))
+        self.skip.setText(page.skip or '')
+        self.look()
+        effect = QGraphicsOpacityEffect(page)
+        page.setGraphicsEffect(effect)
+        self.fade = QPropertyAnimation(effect, b'opacity', self, duration=350, startValue=0.0, endValue=1.0, easingCurve=QEasingCurve.Type.OutCubic)
+        self.fade.finished.connect(lambda: page.setGraphicsEffect(None))
+        self.fade.start()
+        self.next.setFocus()
+        page.enter()
+
+    def look(self):
+        if self.pages.count() == 6:
+            self.next.setEnabled(self.pages.currentWidget().ready())
+
+    def busy(self, on):
+        for w in (self.pages, self.back, self.skip, self.next):
+            w.setEnabled(not on)
+        if not on:
+            self.look()
+
+    def wait(self, work, then):
+        def end(out):
+            self.task.wait()
+            self.busy(False)
+            then(out)
+        self.busy(True)
+        self.task = Later(work, end)
+        self.task.start()
+
+    def press(self):
+        if self.pages.currentWidget().go():
+            self.forward()
+
+    def forward(self):
+        i = self.pages.currentIndex() + 1
+        if i < self.pages.count():
+            return self.show_page(i)
+        lock_on_start()
+        saved = QSettings('SonogonOS', 'lock')            # 암호를 또 권하지 않게
+        saved.setValue('asked', 1)
+        saved.sync()
+        try:
+            os.remove(MARK)
+        except OSError:
+            pass
+        self.finished = True
+        self.fade = QPropertyAnimation(self, b'windowOpacity', self, duration=300, startValue=1.0, endValue=0.0)
+        self.fade.start()
+        QTimer.singleShot(320, QApplication.quit)
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not e.isAutoRepeat():
+            now = self.focusWidget()
+            (now if now in (self.back, self.skip) else self.next).click()
+
+    def closeEvent(self, e):
+        if not self.finished:
+            e.ignore()
+
+
+def main():
+    if not os.path.exists(MARK):
+        return 0
+    app = QApplication(sys.argv)
+    app.setApplicationName('SonogonOS')
+    app.setDesktopFileName('sonogon-setup')
+    window = Window()
+    window.showFullScreen()
+    window.activateWindow()
+    return app.exec()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

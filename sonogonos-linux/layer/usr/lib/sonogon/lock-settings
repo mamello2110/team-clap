@@ -2,6 +2,7 @@
 """잠금과 암호: 암호를 정하고 바꾸고 없애며, 화면이 언제 잠길지 고릅니다. 시스템 설정의 '보안 및 개인 정보'에도 나옵니다.
 --first: 처음 켰을 때 암호가 없으면 한 번만 권함"""
 import getpass
+import os
 import subprocess
 import sys
 
@@ -237,7 +238,7 @@ def main():
     app.setWindowIcon(QIcon.fromTheme('preferences-desktop-user-password'))
     if first:
         saved = QSettings('SonogonOS', 'lock')
-        if saved.value('asked') or has_password():
+        if os.path.exists(os.path.expanduser('~/.config/sonogon-setup')) or saved.value('asked') or has_password():
             return 0
         saved.setValue('asked', 1)
         saved.sync()
