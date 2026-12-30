@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Customize
+Name[ko]=꾸미기
+Comment[ko]=배경화면, 다크 모드, 작업 표시줄, 위젯 바꾸기
+Keywords=배경화면;다크모드;화이트모드;작업표시줄;위젯;테마;wallpaper;dark;theme;widget;
+Icon=preferences-desktop-theme-global
+Exec=/usr/lib/sonogon/customize
+Terminal=false
+Categories=Settings;Utility;

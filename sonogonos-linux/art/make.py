@@ -152,32 +152,36 @@ def decoration(prefix, bar_color, line, dark):
     return w, h, f'<defs>{defs}</defs>{out}'
 
 
-T = 'aurorae/themes/SonogonOS'
-w, h, a = decoration('', '#F3F3F3', .26, .34)
-_, _, b = decoration('-inactive', '#F9F9F9', .16, .20)
-_, _, m = decoration('-maximized', '#F3F3F3', 0, 0)
-_, _, n = decoration('-maximized-inactive', '#F9F9F9', 0, 0)
-put(f'{T}/decoration.svg', svg(w * 2 + 10, h * 2 + 10, a + f'<g transform="translate({w + 10} 0)">{b}</g><g transform="translate(0 {h + 10})">{m}</g><g transform="translate({w + 10} {h + 10})">{n}</g>'))
-BW, BH = 46, 32
-shapes = {
-    'minimize': '<path d="M18 16.5h10" {s}/>', 'maximize': '<rect x="18.5" y="11.5" width="9" height="9" rx="1.2" {s}/>',
-    'restore': '<rect x="18.5" y="13.5" width="7" height="7" rx="1" {s}/><path d="M20.5 11.5h5a2 2 0 0 1 2 2v5" {s}/>',
-    'close': '<path d="M18.5 11.5l9 9M27.5 11.5l-9 9" {s}/>',
-}
-for name, shape in shapes.items():
-    red = name == 'close'
-    states = {'active': (None, '#1B1B1B'), 'inactive': (None, '#9A9A9A'), 'hover': ('#C42B1C' if red else '#E2E2E2', '#FFF' if red else '#1B1B1B'),
-              'hover-inactive': ('#C42B1C' if red else '#E8E8E8', '#FFF' if red else '#1B1B1B'), 'pressed': ('#B4382B' if red else '#D3D3D3', '#FFF' if red else '#1B1B1B'),
-              'deactivated': (None, '#C4C4C4'), 'deactivated-inactive': (None, '#D4D4D4')}
-    body = ''
-    for i, (state, (back, ink)) in enumerate(states.items()):
-        corner = f'<path d="M0 0H{BW - R}a{R} {R} 0 0 1 {R} {R}V{BH}H0z" fill="{back}"/>' if red else f'<path d="M0 0H{BW}V{BH}H0z" fill="{back}"/>'
-        body += (f'<g transform="translate({i * 50} 0)"><g id="{state}-center"><rect width="{BW}" height="{BH}" fill="#000" fill-opacity="0"/>{corner if back else ""}'
-                 + shape.replace('{s}', f'fill="none" stroke="{ink}" stroke-width="1.05" stroke-linecap="round"') + '</g></g>')
-    put(f'{T}/{name}.svg', svg(50 * len(states), BH, body))
-put(f'{T}/SonogonOSrc', f"""[General]
-ActiveTextColor=27,27,27,255
-InactiveTextColor=130,130,130,255
+# 밝은 테두리와 어두운 테두리: 제목줄 색(앞, 뒤), 단추 그림(앞, 뒤, 꺼짐), 단추 바탕(올림, 누름), 제목 글자(앞, 뒤)
+for theme, bar, idle, ink0, dim, off, over, press, text, text2 in (
+        ('SonogonOS', '#F3F3F3', '#F9F9F9', '#1B1B1B', '#9A9A9A', '#C4C4C4', '#E2E2E2', '#D3D3D3', '27,27,27', '130,130,130'),
+        ('SonogonOSDark', '#292C30', '#202326', '#F2F2F2', '#8A8D90', '#5A5D60', '#3B3F44', '#4A4E54', '242,242,242', '140,143,146')):
+    T = f'aurorae/themes/{theme}'
+    w, h, a = decoration('', bar, .26, .34)
+    _, _, b = decoration('-inactive', idle, .16, .20)
+    _, _, m = decoration('-maximized', bar, 0, 0)
+    _, _, n = decoration('-maximized-inactive', idle, 0, 0)
+    put(f'{T}/decoration.svg', svg(w * 2 + 10, h * 2 + 10, a + f'<g transform="translate({w + 10} 0)">{b}</g><g transform="translate(0 {h + 10})">{m}</g><g transform="translate({w + 10} {h + 10})">{n}</g>'))
+    BW, BH = 46, 32
+    shapes = {
+        'minimize': '<path d="M18 16.5h10" {s}/>', 'maximize': '<rect x="18.5" y="11.5" width="9" height="9" rx="1.2" {s}/>',
+        'restore': '<rect x="18.5" y="13.5" width="7" height="7" rx="1" {s}/><path d="M20.5 11.5h5a2 2 0 0 1 2 2v5" {s}/>',
+        'close': '<path d="M18.5 11.5l9 9M27.5 11.5l-9 9" {s}/>',
+    }
+    for name, shape in shapes.items():
+        red = name == 'close'
+        states = {'active': (None, ink0), 'inactive': (None, dim), 'hover': ('#C42B1C' if red else over, '#FFF' if red else ink0),
+                  'hover-inactive': ('#C42B1C' if red else over, '#FFF' if red else ink0), 'pressed': ('#B4382B' if red else press, '#FFF' if red else ink0),
+                  'deactivated': (None, off), 'deactivated-inactive': (None, off)}
+        body = ''
+        for i, (state, (back, ink)) in enumerate(states.items()):
+            corner = f'<path d="M0 0H{BW - R}a{R} {R} 0 0 1 {R} {R}V{BH}H0z" fill="{back}"/>' if red else f'<path d="M0 0H{BW}V{BH}H0z" fill="{back}"/>'
+            body += (f'<g transform="translate({i * 50} 0)"><g id="{state}-center"><rect width="{BW}" height="{BH}" fill="#000" fill-opacity="0"/>{corner if back else ""}'
+                     + shape.replace('{s}', f'fill="none" stroke="{ink}" stroke-width="1.05" stroke-linecap="round"') + '</g></g>')
+        put(f'{T}/{name}.svg', svg(50 * len(states), BH, body))
+    put(f'{T}/{theme}rc', f"""[General]
+ActiveTextColor={text},255
+InactiveTextColor={text2},255
 TitleAlignment=Left
 TitleVerticalAlignment=Center
 Animation=90
@@ -208,6 +212,6 @@ PaddingBottom={PB}
 PaddingLeft={PL}
 PaddingRight={PL}
 """)
-put(f'{T}/metadata.json', json.dumps({'KPlugin': {'Id': 'SonogonOS', 'Name': 'SonogonOS', 'License': 'GPL-2.0-or-later'}}, indent=2))
-put(f'{T}/metadata.desktop', '[Desktop Entry]\nName=SonogonOS\nType=Service\nX-KDE-PluginInfo-Name=SonogonOS\nX-KDE-PluginInfo-License=GPL\n')
+    put(f'{T}/metadata.json', json.dumps({'KPlugin': {'Id': theme, 'Name': theme, 'License': 'GPL-2.0-or-later'}}, indent=2))
+    put(f'{T}/metadata.desktop', f'[Desktop Entry]\nName={theme}\nType=Service\nX-KDE-PluginInfo-Name={theme}\nX-KDE-PluginInfo-License=GPL\n')
 print('그림을 만들었습니다:', SHARE)

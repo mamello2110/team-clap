@@ -1,0 +1,341 @@
+#!/usr/bin/python3
+"""꾸미기: 배경화면, 밝은/어두운 모드, 작업 표시줄, 위젯을 한 창에서 바꿉니다. 바꾸면 바로 적용되고 저장됩니다."""
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+
+from PyQt6.QtCore import QSize, Qt, QTimer
+from PyQt6.QtGui import QColor, QIcon, QImageReader, QPixmap
+from PyQt6.QtWidgets import (QApplication, QButtonGroup, QColorDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QListWidget,
+                             QListWidgetItem, QMessageBox, QPushButton, QSlider, QTabWidget, QVBoxLayout, QWidget)
+
+DEFAULT_WALLPAPER = '/usr/share/wallpapers/SonogonOS'
+WIDGETS = [  # 이름, 플러그인, 아이콘, 크기
+    ('아날로그 시계', 'org.kde.plasma.analogclock', 'preferences-system-time', 220, 220),
+    ('디지털 시계', 'org.kde.plasma.digitalclock', 'clock', 260, 130),
+    ('달력', 'org.kde.plasma.calendar', 'view-calendar', 340, 340),
+    ('날씨', 'org.kde.plasma.weather', 'weather-few-clouds', 340, 240),
+    ('메모', 'org.kde.plasma.notes', 'knotes', 260, 260),
+    ('사진 액자', 'org.kde.plasma.mediaframe', 'view-preview', 320, 240),
+    ('음악 재생', 'org.kde.plasma.mediacontroller', 'applications-multimedia', 320, 240),
+    ('계산기', 'org.kde.plasma.calculator', 'accessories-calculator', 260, 340),
+    ('타이머', 'org.kde.plasma.timer', 'chronometer', 260, 130),
+    ('CPU 사용량', 'org.kde.plasma.systemmonitor.cpu', 'cpu', 220, 220),
+    ('메모리 사용량', 'org.kde.plasma.systemmonitor.memory', 'memory', 220, 220),
+    ('인터넷 속도', 'org.kde.plasma.systemmonitor.net', 'network-wired', 320, 220),
+]
+KOREAN = {plugin: name for name, plugin, *_ in WIDGETS}
+
+
+def shell(script):
+    """바탕화면 프로그램(plasmashell)에 스크립트를 보내고, print한 내용을 돌려받음"""
+    r = subprocess.run(['qdbus6', 'org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell.evaluateScript', script],
+                       capture_output=True, text=True, timeout=20)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip() or '바탕화면에 연결하지 못했습니다.')
+    return r.stdout.strip()
+
+
+def attempt(work):
+    try:
+        return work()
+    except Exception as e:
+        QMessageBox.warning(QApplication.activeWindow(), '꾸미기', f'바꾸지 못했습니다.\n{e}')
+
+
+def label(text, small=False):
+    w = QLabel(text)
+    w.setWordWrap(True)
+    f = w.font()
+    if small:
+        w.setEnabled(False)
+    else:
+        f.setBold(True)
+    w.setFont(f)
+    return w
+
+
+class Choice(QWidget):
+    """여러 개 중 하나를 고르는 단추 줄"""
+    def __init__(self, options, changed):
+        super().__init__()
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.group = QButtonGroup(self)
+        self.values = [v for _, v in options]
+        for i, (text, _) in enumerate(options):
+            b = QPushButton(text)
+            b.setCheckable(True)
+            b.setMinimumHeight(36)
+            self.group.addButton(b, i)
+            row.addWidget(b)
+        self.group.idClicked.connect(lambda i: changed(self.values[i]))
+
+    def show_value(self, value):
+        if value in self.values:
+            self.group.button(self.values.index(value)).setChecked(True)
+
+
+# ---------------------------------------------------------------- 배경화면
+
+def set_wallpaper(plugin, key, value):
+    shell(f'''for (const d of desktops()) {{
+        d.wallpaperPlugin = {json.dumps(plugin)};
+        d.currentConfigGroup = ['Wallpaper', {json.dumps(plugin)}, 'General'];
+        d.writeConfig({json.dumps(key)}, {json.dumps(value)});
+    }}''')
+
+
+class Wallpaper(QWidget):
+    def __init__(self):
+        super().__init__()
+        box = QVBoxLayout(self)
+        self.list = QListWidget()
+        self.list.setViewMode(QListWidget.ViewMode.IconMode)
+        self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.list.setMovement(QListWidget.Movement.Static)
+        self.list.setIconSize(QSize(176, 104))
+        self.list.setGridSize(QSize(194, 136))
+        self.list.itemClicked.connect(lambda i: attempt(lambda: set_wallpaper('org.kde.image', 'Image', 'file://' + i.data(Qt.ItemDataRole.UserRole))))
+        box.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        for text, icon, slot in (('내 사진 고르기…', 'folder-pictures', self.pick), ('한 가지 색으로…', 'color-picker', self.color)):
+            b = QPushButton(QIcon.fromTheme(icon), text)
+            b.setMinimumHeight(36)
+            b.clicked.connect(slot)
+            row.addWidget(b)
+        box.addLayout(row)
+        folders = sorted(glob.glob('/usr/share/wallpapers/*/metadata.json'), key=lambda p: (os.path.dirname(p) != DEFAULT_WALLPAPER, p))
+        self.todo = [os.path.dirname(p) for p in folders]
+        self.timer = QTimer(self, interval=0, timeout=self.load_next)          # 창을 먼저 띄우고 그림은 하나씩 읽음
+        self.timer.start()
+
+    def load_next(self):
+        if not self.todo:
+            return self.timer.stop()
+        folder = self.todo.pop(0)
+        shots = glob.glob(folder + '/contents/screenshot.*') or glob.glob(folder + '/contents/images/*')
+        if shots:
+            reader = QImageReader(shots[0])
+            size = reader.size()
+            if size.isValid():
+                reader.setScaledSize(size.scaled(176, 104, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
+            picture = QPixmap.fromImage(reader.read())
+            if not picture.isNull():
+                item = QListWidgetItem(QIcon(picture.copy((picture.width() - 176) // 2, (picture.height() - 104) // 2, 176, 104)), os.path.basename(folder))
+                item.setData(Qt.ItemDataRole.UserRole, folder + '/')
+                self.list.addItem(item)
+
+    def pick(self):
+        start = os.path.expanduser('~/사진')
+        path, _ = QFileDialog.getOpenFileName(self, '배경으로 쓸 사진', start if os.path.isdir(start) else '', '사진 (*.jpg *.jpeg *.png *.webp *.bmp *.avif)')
+        if path:
+            attempt(lambda: set_wallpaper('org.kde.image', 'Image', 'file://' + path))
+
+    def color(self):
+        c = QColorDialog.getColor(QColor('#E85022'), self, '배경 색')
+        if c.isValid():
+            attempt(lambda: set_wallpaper('org.kde.color', 'Color', f'{c.red()},{c.green()},{c.blue()}'))
+
+
+# ---------------------------------------------------------------- 밝은 모드와 어두운 모드
+
+def is_dark():
+    out = subprocess.run(['kreadconfig6', '--file', 'kdeglobals', '--group', 'General', '--key', 'ColorScheme'], capture_output=True, text=True).stdout
+    return 'Dark' in out
+
+
+def set_mode(dark):
+    name = 'SonogonOSDark' if dark else 'SonogonOS'
+    subprocess.run(['plasma-apply-colorscheme', name], check=True, capture_output=True)
+    subprocess.run(['kwriteconfig6', '--file', 'kwinrc', '--group', 'org.kde.kdecoration2', '--key', 'theme', '__aurorae__svg__' + name], check=True)
+    subprocess.run(['qdbus6', 'org.kde.KWin', '/KWin', 'org.kde.KWin.reconfigure'], capture_output=True)
+
+
+class Mode(QWidget):
+    def __init__(self):
+        super().__init__()
+        box = QVBoxLayout(self)
+        box.addWidget(label('화면 색'))
+        self.choice = Choice([('밝은 모드', False), ('어두운 모드', True)], lambda dark: attempt(lambda: set_mode(dark)))
+        for b, icon in zip(self.choice.group.buttons(), ('weather-clear', 'weather-clear-night')):
+            b.setIcon(QIcon.fromTheme(icon))
+            b.setIconSize(QSize(48, 48))
+            b.setMinimumHeight(110)
+        self.choice.show_value(is_dark())
+        box.addWidget(self.choice)
+        box.addWidget(label('창, 메뉴, 작업 표시줄의 색이 함께 바뀝니다. 이미 열려 있던 일부 프로그램은 다시 열어야 바뀝니다.', True))
+        box.addStretch()
+
+
+# ---------------------------------------------------------------- 작업 표시줄
+
+def set_opacity(value):
+    """투명도만은 스크립트로 바뀌지 않아서(Plasma의 오류) 설정 파일에 적고 작업 표시줄을 새로 띄움"""
+    now = shell('const p = panels()[0]; print(p ? p.id + " " + p.opacity : "")').split()
+    if len(now) != 2 or now[1] == value:
+        return
+    subprocess.run(['kwriteconfig6', '--file', 'plasmashellrc', '--group', 'PlasmaViews', '--group', 'Panel ' + now[0], '--key', 'panelOpacity',
+                    str(['adaptive', 'opaque', 'translucent'].index(value))], check=True)
+    if subprocess.run(['systemctl', '--user', 'restart', 'plasma-plasmashell.service'], capture_output=True).returncode:
+        subprocess.run(['kquitapp6', 'plasmashell'], capture_output=True)
+        subprocess.Popen(['plasmashell'], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(40):
+        time.sleep(0.25)
+        try:
+            if shell('print(panels().length)') not in ('', '0'):
+                return
+        except Exception:
+            pass
+    raise RuntimeError('작업 표시줄이 다시 뜨지 않았습니다. 다시 로그인해 주세요.')
+
+
+class Taskbar(QWidget):
+    def __init__(self):
+        super().__init__()
+        box = QVBoxLayout(self)
+        self.rows = {}
+        for key, title, options in (
+                ('location', '위치', [('아래', 'bottom'), ('위', 'top'), ('왼쪽', 'left'), ('오른쪽', 'right')]),
+                ('floating', '모양', [('떠 있는 모양', True), ('화면에 붙은 모양', False)]),
+                ('lengthMode', '길이', [('화면 전체', 'fill'), ('아이콘만큼 (가운데)', 'fit')]),
+                ('opacity', '투명도', [('불투명', 'opaque'), ('반투명', 'translucent'), ('자동', 'adaptive')]),
+                ('hiding', '숨기기', [('항상 보이기', 'none'), ('자동으로 숨기기', 'autohide'), ('창에 가리면 숨기기', 'dodgewindows')])):
+            box.addWidget(label(title))
+            self.rows[key] = Choice(options, lambda v, k=key: self.write(k, v))
+            box.addWidget(self.rows[key])
+        self.size_text = label('크기')
+        box.addWidget(self.size_text)
+        self.size = QSlider(Qt.Orientation.Horizontal, minimum=28, maximum=80, singleStep=2, pageStep=4)
+        self.size.valueChanged.connect(self.size_changed)
+        self.wait = QTimer(self, interval=250, singleShot=True, timeout=lambda: self.write('height', self.size.value()))
+        box.addWidget(self.size)
+        box.addStretch()
+        self.read()
+
+    def size_changed(self, value):
+        self.size_text.setText(f'크기  {value}')
+        self.wait.start()
+
+    def write(self, key, value):
+        if key == 'opacity':
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            attempt(lambda: set_opacity(value))
+            QApplication.restoreOverrideCursor()
+            return
+        extra = "p.alignment = 'center';" if key == 'lengthMode' else ''
+        attempt(lambda: shell(f'const p = panels()[0]; if (p) {{ p.{key} = {json.dumps(value)}; {extra} }}'))
+
+    def read(self):
+        try:
+            now = json.loads(shell('const p = panels()[0]; print(JSON.stringify(p ? {location: p.location, floating: p.floating, lengthMode: p.lengthMode, opacity: p.opacity, hiding: p.hiding, height: p.height} : {}))'))
+        except Exception:
+            return
+        for key, row in self.rows.items():
+            row.show_value(now.get(key))
+        self.size.blockSignals(True)
+        self.size.setValue(int(now.get('height', 36)))
+        self.size.blockSignals(False)
+        self.size_text.setText(f'크기  {self.size.value()}')
+
+
+# ---------------------------------------------------------------- 위젯
+
+class Widgets(QWidget):
+    def __init__(self):
+        super().__init__()
+        box = QVBoxLayout(self)
+        box.addWidget(label('누르면 바탕화면에 추가됩니다'))
+        grid = QGridLayout()
+        for i, (name, plugin, icon, w, h) in enumerate(WIDGETS):
+            b = QPushButton(QIcon.fromTheme(icon), name)
+            b.setIconSize(QSize(28, 28))
+            b.setMinimumHeight(48)
+            b.clicked.connect(lambda _, p=plugin, w=w, h=h: self.add(p, w, h))
+            grid.addWidget(b, i // 3, i % 3)
+        box.addLayout(grid)
+        more = QPushButton(QIcon.fromTheme('list-add'), '더 많은 위젯 보기…')
+        more.setMinimumHeight(36)
+        more.clicked.connect(lambda: subprocess.run(['qdbus6', 'org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell.toggleWidgetExplorer'], capture_output=True))
+        box.addWidget(more)
+        box.addWidget(label('추가한 위젯'))
+        self.removed = set()
+        self.list = QListWidget()
+        box.addWidget(self.list, 1)
+        remove = QPushButton(QIcon.fromTheme('edit-delete'), '고른 위젯 지우기')
+        remove.setMinimumHeight(36)
+        remove.clicked.connect(self.remove)
+        box.addWidget(remove)
+        box.addWidget(label('위젯을 길게 누르면 옮기거나 크기를 바꿀 수 있습니다.', True))
+        self.read()
+
+    def add(self, plugin, w, h):
+        attempt(lambda: shell(f'''const d = desktops()[0], g = screenGeometry(d.screen), n = d.widgets().length, rows = Math.max(1, Math.floor((g.height - 80) / 360));
+            d.addWidget({json.dumps(plugin)}, Math.max(20, g.width - 380 * (Math.floor(n / rows) + 1)), 20 + 360 * (n % rows), {w}, {h});'''))
+        self.read()
+
+    def remove(self):
+        item = self.list.currentItem()
+        if item:
+            attempt(lambda: shell(f'for (const d of desktops()) for (const w of d.widgets()) if (w.id == {int(item.data(Qt.ItemDataRole.UserRole))}) w.remove();'))
+            self.removed.add(item.data(Qt.ItemDataRole.UserRole))              # 되돌릴 수 있게 잠시 뒤에 정말로 지워지므로, 목록에서는 바로 뺌
+            self.read()
+
+    def read(self):
+        self.list.clear()
+        try:
+            now = json.loads(shell('const o = []; for (const d of desktops()) for (const w of d.widgets()) o.push([w.id, w.type]); print(JSON.stringify(o))'))
+        except Exception:
+            return
+        for number, plugin in now:
+            if number in self.removed:
+                continue
+            item = QListWidgetItem(KOREAN.get(plugin, plugin.rsplit('.', 1)[-1]))
+            item.setData(Qt.ItemDataRole.UserRole, number)
+            self.list.addItem(item)
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle('꾸미기')
+        self.resize(660, 600)
+        box = QVBoxLayout(self)
+        tabs = QTabWidget()
+        self.mode, self.taskbar, self.widgets = Mode(), Taskbar(), Widgets()
+        for page, icon, name in ((Wallpaper(), 'preferences-desktop-wallpaper', '배경화면'), (self.mode, 'weather-clear-night', '밝은/어두운 모드'),
+                                 (self.taskbar, 'preferences-desktop-taskbar', '작업 표시줄'), (self.widgets, 'preferences-desktop-plasma', '위젯')):
+            tabs.addTab(page, QIcon.fromTheme(icon), name)
+        tabs.currentChanged.connect(lambda _: (self.taskbar.read(), self.widgets.read()))
+        box.addWidget(tabs)
+        reset = QPushButton(QIcon.fromTheme('edit-undo'), '처음 모양으로 되돌리기')
+        reset.clicked.connect(self.reset)
+        box.addWidget(reset, alignment=Qt.AlignmentFlag.AlignRight)
+        if len(sys.argv) > 1 and sys.argv[1].isdigit():
+            tabs.setCurrentIndex(int(sys.argv[1]))
+
+    def reset(self):
+        if QMessageBox.question(self, '꾸미기', '배경화면, 화면 색, 작업 표시줄을 처음 모양으로 되돌릴까요?\n추가한 위젯은 그대로 둡니다.') != QMessageBox.StandardButton.Yes:
+            return
+
+        def work():
+            set_wallpaper('org.kde.image', 'Image', f'file://{DEFAULT_WALLPAPER}/')
+            set_mode(False)
+            shell("const p = panels()[0]; if (p) { p.location = 'bottom'; p.floating = true; p.lengthMode = 'fill'; p.alignment = 'center'; p.hiding = 'none'; p.height = 36; }")
+            set_opacity('opaque')
+        attempt(work)
+        self.mode.choice.show_value(False)
+        self.taskbar.read()
+
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv)
+    app.setApplicationName('꾸미기')
+    app.setDesktopFileName('sonogon-customize')
+    app.setWindowIcon(QIcon.fromTheme('preferences-desktop-theme-global'))
+    window = Window()
+    window.show()
+    sys.exit(app.exec())
