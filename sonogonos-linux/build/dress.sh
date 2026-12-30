@@ -74,6 +74,10 @@ if ! dpkg-divert --list $lock | grep -q .; then
     cp $lock /tmp/lock.qml; dpkg-divert --quiet --local --no-rename --divert $lock.kde --add $lock; mv /tmp/lock.qml $lock
 fi
 
+# 업데이트 알림은 우리 것(소프트웨어 업데이트)만. 우분투의 보안 업데이트는 unattended-upgrades가 뒤에서 조용히 함
+f=/etc/xdg/autostart/org.kde.discover.notifier.desktop
+if [ -e $f ]; then divert $f; printf '[Desktop Entry]\nType=Application\nName=Discover\nHidden=true\n' > $f; fi
+
 # 서비스
 systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sonogon-update-good.service sddm.service 2>/dev/null
 systemctl --root=/ mask apport.service whoopsie.service fwupd-refresh.timer motd-news.timer snapd.service systemd-networkd-wait-online.service 2>/dev/null
