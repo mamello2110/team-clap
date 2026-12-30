@@ -191,7 +191,8 @@ static bool make_vm(void)
         if ((!box(create, L"SonogonOS", home) && !box(create, L"SonogonOS (Chrome)", home))
             || !box(L"storagectl " VM L" --name SATA --add sata --controller IntelAhci --portcount 2")) return false;
     }
-    if (!box(L"modifyvm " VM L" --memory %d --cpus %d --vram 64 --graphicscontroller vboxsvga --firmware efi --ioapic on --rtcuseutc off --nic1 nat --mouse usbtablet --usbohci on --boot1 disk --boot2 none --boot3 none --boot4 none", mb, cores)) return false;
+    if (!box(L"modifyvm " VM L" --memory %d --cpus %d --vram 128 --graphicscontroller vmsvga --firmware efi --ioapic on --rtcuseutc off --nic1 nat --mouse usbtablet --usbohci on --boot1 disk --boot2 none --boot3 none --boot4 none", mb, cores)) return false;
+    if (!box(L"modifyvm " VM L" --accelerate-3d on")) box(L"modifyvm " VM L" --accelerate3d on");                  // 없으면 화면을 CPU로 그려서 느리고 애니메이션도 꺼짐
     if (!box(L"modifyvm " VM L" --audio-driver default --audio-enabled on --audio-out on --audiocontroller hda"))     // 7.x, 아래는 6.x
         box(L"modifyvm " VM L" --audio dsound --audioout on --audiocontroller hda");                                 // 소리가 안 되어도 계속
     box(L"modifyvm " VM L" --clipboard-mode bidirectional");
