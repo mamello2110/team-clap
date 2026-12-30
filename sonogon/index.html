@@ -148,7 +148,7 @@ ol{grid-template-columns:repeat(2,minmax(0,1fr))}
       <a class="btn" data-file="pc">PC 설치용 받기</a>
     </div>
   </div>
-  <p class="note">시험판입니다. PC 설치용은 가상 컴퓨터에서만 확인했고 실제 PC에서는 아직 시험하지 않았습니다. 설치하기 전에 중요한 파일을 꼭 백업하세요.</p>
+  <p class="note">시험판입니다. 실제 PC는 노트북 한 대에서만 켜 보았습니다. 설치하기 전에 중요한 파일을 꼭 백업하세요.</p>
 </div></section>
 
 <section class="band"><div class="in two">
@@ -180,8 +180,8 @@ ol{grid-template-columns:repeat(2,minmax(0,1fr))}
 {
   // 받을 파일의 주소. 비워 두면 '준비 중'으로 보입니다.
   const files = {
-    vm: '',   // SonogonOS-VirtualBox.zip
-    pc: ''    // SonogonOS.zip
+    vm: 'download/SonogonOS-VirtualBox.zip',
+    pc: 'download/SonogonOS.zip'
   };
   for (const a of document.querySelectorAll('[data-file]')) {
     const url = files[a.dataset.file];
