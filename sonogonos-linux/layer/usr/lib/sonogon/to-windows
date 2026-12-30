@@ -1,2 +1,2 @@
 #!/bin/sh
-kdialog --title "SonogonOS" --icon sonogon --yes-label "다시 시작" --no-label "취소" --yesno "컴퓨터를 다시 시작해서 윈도우로 돌아갈까요?\n저장하지 않은 작업이 있으면 먼저 저장해 주세요." && exec systemctl reboot
+kdialog --title "SonogonOS" --icon sonogon --yes-label "다시 시작" --no-label "취소" --yesno "컴퓨터를 다시 시작해서 윈도우로 돌아갈까요?\n저장하지 않은 작업이 있으면 먼저 저장해 주세요." && exec pkexec /usr/lib/sonogon/update-system windows

@@ -6,7 +6,7 @@
 //   3. 메인보드의 부팅 목록 맨 뒤에 SonogonOS를 추가함
 //   4. "SonogonOS로 다시 시작"을 누를 때만, 다음 한 번의 부팅을 SonogonOS로 정함 (BootNext)
 // 하지 않는 일
-//   파티션 나누기, 포맷, 윈도우 부팅 설정(BCD) 바꾸기. 그냥 켜면 언제나 윈도우가 켜집니다.
+//   파티션 나누기, 포맷, 윈도우 부팅 설정(BCD) 바꾸기. 메인보드의 부팅 순서 맨 앞에 선택 화면을 두고, 윈도우 항목은 그 뒤에 그대로 둡니다.
 //
 // 시스템 파일은 우분투 공식 서버의 Kubuntu 설치 이미지에서 필요한 부분만, 크롬은 구글 공식 서버에서 받습니다.
 #include <windows.h>
@@ -39,6 +39,11 @@
 #define TITLE L"SonogonOS"
 #ifndef VBOX
 #define EMPTY_MARK "SONOGON-EMPTY-01"               // 새 저장 공간의 앞뒤에 적는 표시. boot/init이 보고 처음 한 번만 준비함
+// 전원을 켤 때 나오는 선택 화면의 파일. 자료 이름은 MENU_ 뒤에 확장자를 뺀 대문자
+static const WCHAR *const MENU[] = { L"theme.txt", L"name.png", L"hint.png", L"windows.png", L"sonogonos.png",
+    L"item_nw.png", L"item_n.png", L"item_ne.png", L"item_w.png", L"item_c.png", L"item_e.png", L"item_sw.png", L"item_s.png", L"item_se.png",
+    L"pick_nw.png", L"pick_n.png", L"pick_ne.png", L"pick_w.png", L"pick_c.png", L"pick_e.png", L"pick_sw.png", L"pick_s.png", L"pick_se.png" };
+#define MENUS (sizeof MENU / sizeof *MENU)
 static const char OURS[] = "# SonogonOS";           // 우리가 만든 grub.cfg인지 알아보는 첫 줄
 #endif
 
@@ -647,6 +652,8 @@ static int free_entry(void)
     return -1;
 }
 
+static bool windows_locked;                          // 윈도우 드라이브가 암호화되어 있음
+
 static bool add_entry(void)
 {
     if (!privilege(SE_SYSTEM_ENVIRONMENT_NAME)) return bad_code(L"메인보드 설정을 바꿀 권한이 없습니다.", GetLastError());
@@ -666,13 +673,14 @@ static bool add_entry(void)
     WCHAR name[9];
     swprintf(name, 9, L"Boot%04X", n);
     if (!set_var(name, &e, sizeof e)) return bad_code(L"메인보드의 부팅 목록에 추가하지 못했습니다.", GetLastError());
-    WORD order[256];                                 // 맨 뒤에 붙임: 평소에는 지금처럼 윈도우가 켜짐
-    DWORD size = get_var(L"BootOrder", order, sizeof order - 2);
-    for (DWORD i = 0; i < size / 2; i++) if (order[i] == n) return true;
-    if (size) {
-        order[size / 2] = (WORD)n;
-        if (!set_var(L"BootOrder", order, size + 2)) return bad_code(L"메인보드의 부팅 순서에 추가하지 못했습니다.", GetLastError());
-    }
+    // 맨 앞에 넣음: 켜면 선택 화면이 먼저 나옴. 윈도우 드라이브가 암호화되어 있으면 선택 화면을 거칠 때 복구 키를 물을 수 있으므로 맨 뒤에 붙임
+    WORD old[255], order[256];
+    DWORD size = get_var(L"BootOrder", old, sizeof old), k = 0;
+    if (!size && GetLastError() != ERROR_ENVVAR_NOT_FOUND) return bad_code(L"메인보드의 부팅 순서를 읽지 못했습니다.", GetLastError());
+    if (!windows_locked) order[k++] = (WORD)n;
+    for (DWORD i = 0; i < size / 2; i++) if (old[i] != n) order[k++] = old[i];
+    if (windows_locked) order[k++] = (WORD)n;
+    if ((k * 2 != size || memcmp(old, order, size)) && !set_var(L"BootOrder", order, k * 2)) return bad_code(L"메인보드의 부팅 순서에 추가하지 못했습니다.", GetLastError());
     return true;
 }
 
@@ -702,13 +710,41 @@ static bool start_config_is_ours(const WCHAR *path)          // 없거나 우리
     return ours;
 }
 
+// 선택 화면이 읽고 쓰는 1KB 파일. once면 이번 한 번은 묻지 않고 SonogonOS를 켬
+static bool put_choice(bool once)
+{
+    char text[1025];
+    int n = sprintf(text, "# GRUB Environment Block\nlast=%s\n%s", once ? "sonogon" : "windows", once ? "once=1\n" : "");
+    memset(text + n, '#', 1024 - n);
+    WCHAR path[MAX_PATH];
+    in_esp(path, L"choice.env");
+    return save(path, text, 1024);
+}
+
+static bool put_menu(void)
+{
+    WCHAR path[MAX_PATH], name[40];
+    for (unsigned i = 0; i < MENUS; i++) {
+        swprintf(name, 40, L"MENU_%ls", MENU[i]);
+        *wcschr(name, L'.') = 0;
+        _wcsupr(name);
+        DWORD size;
+        const void *data = resource(name, &size);
+        in_esp(path, MENU[i]);
+        if (!data) return bad(L"설치 파일이 손상되었습니다.");
+        if (!save(path, data, size)) return false;
+    }
+    in_esp(path, L"choice.env");
+    return there(path) || put_choice(false);
+}
+
 static bool put_config(void)
 {
     WCHAR path[MAX_PATH];
     DWORD size;
     const char *form = resource(L"CONFIG", &size);
     if (!form) return bad(L"설치 파일이 손상되었습니다.");
-    char text[2048], uuid[20];
+    char text[8192], uuid[20];
     sprintf(uuid, "%016llX", target.serial);
     DWORD n = 0;
     for (DWORD i = 0; i < size && n < sizeof text - 40;) {
@@ -839,7 +875,7 @@ static bool install(void)
     in_esp(path, L"initrd.img");
     data = resource(L"INITRD", &size);
     DeleteFileW(path);
-    if (!data || !save(path, data, size) || !put_config()) return error_text[0] ? false : bad(L"설치 파일이 손상되었습니다.");
+    if (!data || !save(path, data, size) || !put_menu() || !put_config()) return error_text[0] ? false : bad(L"설치 파일이 손상되었습니다.");
     if (!add_entry()) return false;
     add_shortcuts();
 
@@ -859,6 +895,7 @@ static bool restart_into(void)
         if (!add_entry()) return false;
         n = find_entry();
     }
+    if (!put_choice(true)) return false;
     WORD next = (WORD)n;
     if (n < 0 || !set_var(L"BootNext", &next, 2)) return bad_code(L"다음 부팅을 SonogonOS로 정하지 못했습니다.", GetLastError());
     HINSTANCE r = ShellExecuteW(NULL, L"open", L"shutdown.exe", L"/r /t 0", NULL, SW_HIDE);
@@ -869,12 +906,18 @@ static bool restart_into(void)
 static bool remove_all(void)
 {
     static const WCHAR *const files[] = { L"base.squashfs", L"base.squashfs.part", L"sonogon.squashfs", L"sonogon.squashfs.new", L"data.img", L"data.img.new", L"chrome.deb", L"chrome.deb.part",
-                                          L"shimx64.efi", L"grubx64.efi", L"mmx64.efi", L"vmlinuz", L"initrd.img", L"initrd.img.new", L"grub.cfg", L"grub.cfg.new", L"SonogonOS.exe" };
+                                          L"shimx64.efi", L"grubx64.efi", L"mmx64.efi", L"vmlinuz", L"initrd.img", L"initrd.img.new", L"grub.cfg", L"grub.cfg.new", L"choice.env", L"choice.env.new", L"SonogonOS.exe" };
     WCHAR path[MAX_PATH];
     step(L"SonogonOS를 지우는 중입니다.");
     remove_entry();
     for (unsigned i = 0; i < sizeof files / sizeof *files; i++) {     // 우리가 만든 파일만 이름으로 지움
         in_esp(path, files[i]);
+        DeleteFileW(path);
+    }
+    for (unsigned i = 0; i < MENUS; i++) {
+        in_esp(path, MENU[i]);
+        DeleteFileW(path);
+        wcscat(path, L".new");
         DeleteFileW(path);
     }
     in_esp(path, L"");
@@ -961,7 +1004,7 @@ static void install_flow(void)
 {
     if (run_job(L"SonogonOS를 설치하고 있습니다", L"취소해도 받은 부분은 남아 있어서, 다시 실행하면 이어서 받습니다.", install)) {
         TASKDIALOG_BUTTON b[] = { { 101, L"지금 다시 시작해서 SonogonOS 켜기\n열어 둔 작업을 먼저 저장해 주세요." }, { 102, L"나중에\n바탕화면의 \"SonogonOS로 다시 시작\"을 누르면 켜집니다." } };
-        if (ask(L"설치가 끝났습니다", L"컴퓨터를 그냥 켜면 지금처럼 윈도우가 켜집니다.\nSonogonOS에서 다시 시작하면 윈도우로 돌아옵니다.", L"처음 켤 때는 준비하느라 조금 더 걸립니다.", NULL, b, 2, 0, 102) == 101) restart_flow();
+        if (ask(L"설치가 끝났습니다", windows_locked ? L"컴퓨터를 그냥 켜면 지금처럼 윈도우가 켜집니다." : L"이제 전원을 켜면 Windows와 SonogonOS 가운데 고르는 화면이 나옵니다.\n10초 동안 고르지 않으면 지난번에 쓴 것이 켜집니다.", L"처음 켤 때는 준비하느라 조금 더 걸립니다.", NULL, b, 2, 0, 102) == 101) restart_flow();
     } else if (job.cancel) {
         ask(L"설치를 멈췄습니다", L"다시 실행하면 이어서 받습니다. 부팅 설정은 바꾸지 않았습니다.", NULL, TD_INFORMATION_ICON, NULL, 0, TDCBF_CLOSE_BUTTON, 0);
     } else {
@@ -1004,6 +1047,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE unused, PWSTR line, int show)
             list[n++] = p;
             if (!pass) windows = &list[0];
         }
+    windows_locked = windows && windows->locked;
     for (int i = 0; i < n && !found; i++) if (list[i].plain && installed_on(&list[i])) found = &list[i];
 
     WCHAR path[MAX_PATH], text[1400];
@@ -1015,7 +1059,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE unused, PWSTR line, int show)
         data_size = size_of(path);
         if (data_size < GB) data_size = choose_size(found, 0);
         TASKDIALOG_BUTTON b[] = { { 101, L"다시 시작해서 SonogonOS 켜기\n열어 둔 작업을 먼저 저장해 주세요." }, { 102, L"고치기 또는 업데이트\nSonogonOS에 저장한 파일은 그대로 둡니다." }, { 103, L"SonogonOS 제거" } };
-        switch (ask(L"SonogonOS가 설치되어 있습니다", L"무엇을 할까요?", L"SonogonOS에서 다시 시작하면 윈도우로 돌아옵니다.", NULL, b, 3, TDCBF_CANCEL_BUTTON, IDCANCEL)) {
+        switch (ask(L"SonogonOS가 설치되어 있습니다", L"무엇을 할까요?", NULL, NULL, b, 3, TDCBF_CANCEL_BUTTON, IDCANCEL)) {
         case 101: restart_flow(); break;
         case 102: install_flow(); break;
         case 103: remove_flow(false); break;
@@ -1071,8 +1115,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE unused, PWSTR line, int show)
              L"•  %lsSonogonOS 폴더에 %llu GB를 씁니다. (그중 %llu GB는 SonogonOS에서 저장할 공간)\n"
              L"•  우분투와 구글의 공식 서버에서 약 4.5 GB를 받습니다. 인터넷에 따라 10분에서 1시간쯤 걸립니다.\n"
              L"•  파티션을 나누거나 포맷하지 않습니다.\n"
-             L"•  메인보드의 부팅 목록 맨 뒤에 SonogonOS를 추가합니다. 평소에는 지금처럼 윈도우가 켜집니다.",
-             target.root, (base.size + 250 * MB + data_size) / GB + 1, data_size / GB);
+             L"•  %ls",
+             target.root, (base.size + 250 * MB + data_size) / GB + 1, data_size / GB,
+             windows_locked ? L"메인보드의 부팅 목록 맨 뒤에 SonogonOS를 추가합니다. 평소에는 지금처럼 윈도우가 켜집니다." : L"전원을 켤 때 Windows와 SonogonOS 가운데 고르는 화면이 나옵니다.");
     TASKDIALOG_BUTTON b[] = { { 101, L"설치하기" } };
     if (ask(L"SonogonOS를 설치할까요?", text, L"Google Chrome은 구글의 이용 약관에 따라 설치됩니다.", NULL, b, 1, TDCBF_CANCEL_BUTTON, 101) == 101) install_flow();
     return 0;

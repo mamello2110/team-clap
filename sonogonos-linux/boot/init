@@ -34,7 +34,18 @@ mkdir -p $S/host $S/files $S/base $S/layer $S/data
 say() { echo "sonogon: $*"; }
 picture() { plymouth display-message --text="$1" 2>/dev/null; }
 
-# 시작할 수 없으면 이유를 보여주고 윈도우로 돌아감 (다음 부팅은 원래대로 윈도우)
+# 시작할 수 없으면 이유를 보여주고 윈도우로 돌아감 (다음 부팅은 윈도우로 정해 둠. 안 그러면 선택 화면이 같은 것을 다시 켬)
+to_windows() {
+    V=/sys/firmware/efi/efivars; G=8be4df61-93ca-11d2-aa0d-00e098032b8c
+    [ -d $V ] || return
+    mount -t efivarfs efivarfs $V 2>/dev/null
+    for f in $V/Boot[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-$G; do
+        tr -d '\000' < "$f" 2>/dev/null | grep -qi 'bootmgfw\.efi' || continue
+        id=${f##*/Boot}; id=${id%%-*}
+        printf "\\007\\000\\000\\000\\$(printf %03o $((0x$id & 255)))\\$(printf %03o $((0x$id >> 8)))" > $V/BootNext-$G
+        return
+    done
+}
 fail() {
     say "실패: $2"
     if [ "$debug" ]; then plymouth quit; exec sh </dev/console >/dev/console 2>&1; fi
@@ -42,6 +53,8 @@ fail() {
     sleep 15
     sync
     [ "$where" = vm ] && poweroff -f
+    to_windows
+    sync
     reboot -f
 }
 
