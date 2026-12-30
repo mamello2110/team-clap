@@ -7,4 +7,5 @@ Keywords=password;lock;암호;비밀번호;잠금;
 Icon=preferences-desktop-user-password
 Exec=/usr/lib/sonogon/lock-settings
 Terminal=false
+NoDisplay=true
 Categories=Settings;

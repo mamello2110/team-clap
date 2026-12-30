@@ -7,4 +7,5 @@ Keywords=reset;erase;초기화;공장;
 Icon=edit-clear-history
 Exec=/usr/lib/sonogon/reset
 Terminal=false
+NoDisplay=true
 Categories=Settings;

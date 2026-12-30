@@ -101,10 +101,10 @@ def notify(version):
     return app.exec()
 
 
-def window(go):
+def window_class():
+    """설정 앱에서도 쓰는 창. PyQt는 알림만 지켜볼 때(--watch) 읽지 않도록 여기서 읽음"""
     from PyQt6.QtCore import QProcess, QThread, pyqtSignal
-    from PyQt6.QtGui import QIcon
-    from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
+    from PyQt6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
     class Look(QThread):
         done = pyqtSignal(object)
@@ -117,7 +117,7 @@ def window(go):
                 self.done.emit(None)
 
     class Window(QWidget):
-        def __init__(self):
+        def __init__(self, go=False):
             super().__init__()
             self.setWindowTitle('소프트웨어 업데이트')
             self.setFixedWidth(500)
@@ -221,11 +221,17 @@ def window(go):
             if self.work:
                 e.ignore()
 
+    return Window
+
+
+def window(go):
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import QApplication
     app = QApplication(sys.argv[:1])
     app.setApplicationName('소프트웨어 업데이트')
     app.setDesktopFileName('sonogon-update')
     app.setWindowIcon(QIcon.fromTheme('system-software-update'))
-    w = Window()
+    w = window_class()(go)
     w.show()
     return app.exec()
 

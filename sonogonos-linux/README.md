@@ -78,3 +78,5 @@ build/all.sh <작업> <출력 폴더>                   # 꾸미기, 시동 파�
 - 암호와 자동 잠금은 시스템 설정의 "잠금과 암호"(`lib/sonogon/lock-settings`)에서 정합니다. 암호는 `set-password`가 지금 암호를 확인한 뒤 바꿉니다. 잠금 화면에서 한글을 넣을 수 없어 영문, 숫자, 기호만 받습니다.
 - 첫 설정(`lib/sonogon/setup`)은 저장 공간이 비어 있을 때만 나옵니다. `boot/init`이 `~/.config/sonogon-setup` 표시를 남기고, 마치면 지웁니다.
 - 컴퓨터 초기화(`lib/sonogon/reset`, `reset-system`)는 저장 공간에 `reset-request`를 남기고 다시 시작합니다. 지우는 일은 `boot/init`이 합니다. 덮어써서 지우는 것은 아닙니다.
+- 설정 앱(`lib/sonogon/settings`)은 자주 쓰는 것만 모은 우리 앱입니다. 값은 kscreen-doctor, nmcli, bluetoothctl, pactl로만 바꿉니다. KDE 시스템 설정은 지우지 않고 메뉴에서만 숨겼으며 "고급 설정"으로 열립니다.
+- 소프트웨어 업데이트(`lib/sonogon/update`, `update-system`)는 `update-site`의 `latest.json`을 보고 새 층을 저장 공간의 `update/`에 받습니다. `boot/init`이 더 새것을 골라 켜고, 세 번 실패하면 이전 것으로 돌아갑니다. 새 버전은 `lib/sonogon/release`의 숫자를 올리고 `build/all.sh`, `build/release.sh` 차례로 만듭니다.

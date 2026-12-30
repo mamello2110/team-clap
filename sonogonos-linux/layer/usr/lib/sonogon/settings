@@ -1,0 +1,613 @@
+#!/usr/bin/python3
+"""설정: 자주 쓰는 설정을 한곳에 모은 SonogonOS의 설정 앱.
+값은 KDE와 시스템의 정식 도구(kscreen-doctor, nmcli, bluetoothctl, pactl, powerdevil)로만 바꾸므로 KDE의 설정과 어긋나지 않습니다.
+여기에 없는 것은 '고급 설정'(KDE 시스템 설정)에서 바꿉니다.   settings [connect|display|sound|look|lock|update|system]"""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+from PyQt6.QtCore import QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
+                             QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSlider, QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
+
+sys.dont_write_bytecode = True
+STYLE = '''
+QLabel#title { font-size: 26px; font-weight: 800; }
+QLabel#brand { font-size: 20px; font-weight: 800; padding: 6px 10px; }
+QLabel#soft { color: palette(placeholder-text); }
+QFrame#card { background: palette(base); border: 1px solid palette(midlight); border-radius: 14px; }
+QListWidget#side { background: transparent; border: 0; outline: 0; font-size: 15px; }
+QListWidget#side::item { min-height: 42px; border-radius: 10px; padding-left: 8px; margin: 2px 0; }
+QListWidget#side::item:selected { background: #E85022; color: white; }
+QListWidget#names { background: transparent; border: 0; outline: 0; }
+QListWidget#names::item { min-height: 40px; border-radius: 8px; }
+'''
+
+
+def tool(name):
+    loader = importlib.machinery.SourceFileLoader('sonogon_' + name.replace('-', '_'), '/usr/lib/sonogon/' + name)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+def run(*command, seconds=15):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=seconds, env={**os.environ, 'LC_ALL': 'C.UTF-8'})
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(command, 1, '', str(e))
+
+
+def launch(*command):
+    try:
+        subprocess.Popen(command, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        QMessageBox.warning(QApplication.activeWindow(), '설정', f'열지 못했습니다.\n{e}')
+
+
+class Later(QThread):
+    done = pyqtSignal(object)
+    alive = set()                                        # 끝날 때까지 지워지지 않게
+
+    def __init__(self, work, then):
+        super().__init__()
+        self.work = work
+        self.done.connect(then)
+        self.finished.connect(lambda: self.alive.discard(self))
+        self.alive.add(self)
+        self.start()
+
+    def run(self):
+        try:
+            out = self.work()
+        except Exception as e:
+            print('설정:', e, file=sys.stderr)
+            out = None
+        self.done.emit(out)
+
+
+def soft(text):
+    w = QLabel(text, objectName='soft')
+    w.setWordWrap(True)
+    return w
+
+
+class Card(QFrame):
+    """둥근 상자. row(이름, 조작)로 한 줄씩 넣음"""
+    def __init__(self, *rows):
+        super().__init__(objectName='card')
+        self.box = QVBoxLayout(self)
+        self.box.setContentsMargins(18, 10, 18, 10)
+        self.box.setSpacing(4)
+        for r in rows:
+            self.row(*r)
+
+    def row(self, title, *widgets, note=''):
+        line = QWidget()
+        h = QHBoxLayout(line)
+        h.setContentsMargins(0, 7, 0, 7)
+        h.setSpacing(10)
+        names = QVBoxLayout()
+        names.setSpacing(0)
+        name = QLabel(title)
+        name.setWordWrap(True)
+        names.addWidget(name)
+        if note:
+            names.addWidget(soft(note))
+        h.addLayout(names, 1)
+        for w in widgets:
+            if isinstance(w, (QPushButton, QComboBox)):
+                w.setMinimumHeight(34)
+            if isinstance(w, QSlider):
+                w.setMinimumWidth(260)
+            h.addWidget(w)
+        self.box.addWidget(line)
+        return line
+
+
+def button(text, act):
+    b = QPushButton(text)
+    b.clicked.connect(lambda: act())
+    return b
+
+
+class Page(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.box = QVBoxLayout(self)
+        self.box.setContentsMargins(0, 0, 0, 0)
+        self.box.setSpacing(12)
+
+    def add(self, *widgets):
+        for w in widgets:
+            self.box.addWidget(w)
+
+    def load(self):
+        """이 화면을 열 때마다 지금 값을 다시 읽음 (다른 곳에서 바뀌었을 수 있음)"""
+
+
+# ---------------------------------------------------------------- 연결
+
+def wifi_state():
+    kinds = [line.split(':')[0] for line in run('nmcli', '-t', '-f', 'TYPE', 'device').stdout.splitlines()]
+    now = run('nmcli', '-t', '-f', 'TYPE,STATE,CONNECTION', 'device').stdout.splitlines()
+    wired = any(line.startswith('ethernet:connected:') for line in now)
+    if 'wifi' not in kinds:
+        return {'has': False, 'wired': wired}
+    on = run('nmcli', 'radio', 'wifi').stdout.strip() == 'enabled'
+    found = {}
+    if on:
+        for line in run('nmcli', '-t', '-f', 'IN-USE,SIGNAL,SECURITY,SSID', 'device', 'wifi', 'list', seconds=30).stdout.splitlines():
+            used, signal, security, name = (line.split(':', 3) + ['', '', ''])[:4]
+            name = name.replace('\\:', ':').replace('\\\\', '\\')
+            if name and (used == '*' or int(signal or 0) > found.get(name, (False, -1))[1]) and not found.get(name, (False,))[0]:
+                found[name] = (used == '*', int(signal or 0), security not in ('', '--'))
+    saved = set()
+    for line in run('nmcli', '-t', '-f', 'TYPE,NAME', 'connection').stdout.splitlines():
+        if line.startswith('802-11-wireless:'):
+            saved.add(line.split(':', 1)[1].replace('\\:', ':').replace('\\\\', '\\'))
+    return {'has': True, 'wired': wired, 'on': on, 'saved': saved, 'names': sorted(((n, *v) for n, v in found.items()), key=lambda i: (not i[1], -i[2]))}
+
+
+def bluetooth_state():
+    if not os.path.isdir('/sys/class/bluetooth') or not os.listdir('/sys/class/bluetooth'):
+        return {'has': False}
+    on = 'Powered: yes' in run('bluetoothctl', 'show').stdout
+    devices = []
+    for line in run('bluetoothctl', 'devices', 'Paired').stdout.splitlines() if on else []:
+        parts = line.split(' ', 2)
+        if len(parts) == 3 and parts[0] == 'Device':
+            devices.append((parts[1], parts[2], 'Connected: yes' in run('bluetoothctl', 'info', parts[1]).stdout))
+    return {'has': True, 'on': on, 'devices': devices}
+
+
+class Connect(Page):
+    def __init__(self):
+        super().__init__()
+        self.state = {}
+        self.wired = Card()
+        self.wired.row('인터넷 선', QLabel('연결됨'))
+        self.wired.hide()
+        self.wifi = Card()
+        self.wifi_on = QCheckBox('켜기')
+        self.wifi_on.clicked.connect(lambda on: self.after(lambda: run('nmcli', 'radio', 'wifi', 'on' if on else 'off'), wait=2500))
+        self.wifi.row('와이파이', button('다시 찾기', lambda: self.after(lambda: run('nmcli', 'device', 'wifi', 'rescan'), wait=2500)), self.wifi_on)
+        self.names = QListWidget(objectName='names')
+        self.names.setIconSize(QSize(22, 22))
+        self.names.setMinimumHeight(230)
+        self.names.itemClicked.connect(self.join)
+        self.wifi.box.addWidget(self.names)
+        self.wifi_note = soft('찾는 중입니다…')
+        self.wifi.box.addWidget(self.wifi_note)
+        self.blue = Card()
+        self.blue_on = QCheckBox('켜기')
+        self.blue_on.clicked.connect(lambda on: self.after(lambda: run('bluetoothctl', 'power', 'on' if on else 'off'), wait=1500))
+        self.pair = button('새 기기 연결…', lambda: launch('bluedevil-wizard'))
+        self.blue.row('블루투스', self.pair, self.blue_on)
+        self.devices = QListWidget(objectName='names')
+        self.devices.setMaximumHeight(150)
+        self.devices.itemClicked.connect(self.toggle)
+        self.blue.box.addWidget(self.devices)
+        self.blue_note = soft('찾는 중입니다…')
+        self.blue.box.addWidget(self.blue_note)
+        self.add(self.wired, self.wifi, self.blue)
+
+    def load(self):
+        Later(wifi_state, self.show_wifi)
+        Later(bluetooth_state, self.show_blue)
+
+    def after(self, work, wait=300):
+        Later(work, lambda _: QTimer.singleShot(wait, self.load))
+
+    def show_wifi(self, s):
+        self.state = s = s or {'has': False, 'wired': False}
+        self.wired.setVisible(s['wired'])
+        self.wifi_on.setEnabled(s['has'])
+        self.wifi_on.setChecked(s.get('on', False))
+        self.names.clear()
+        for name, used, signal, closed in s.get('names', []):
+            item = QListWidgetItem(QIcon.fromTheme('network-wireless-signal-' + ('excellent' if signal > 75 else 'good' if signal > 50 else 'ok' if signal > 25 else 'weak')),
+                                   name + ('   연결됨' if used else '   저장됨' if name in s['saved'] else ''))
+            item.setData(Qt.ItemDataRole.UserRole, (name, used, closed))
+            self.names.addItem(item)
+        self.names.setVisible(self.names.count() > 0)
+        self.wifi_note.setText('이 컴퓨터에서 와이파이 장치를 찾지 못했습니다.' if not s['has'] else '와이파이가 꺼져 있습니다.' if not s['on'] else '이름을 누르면 연결합니다.' if self.names.count() else '근처에 와이파이가 없습니다.')
+
+    def join(self, item):
+        name, used, closed = item.data(Qt.ItemDataRole.UserRole)
+        if used:
+            if QMessageBox.question(self, '와이파이', f'{name} 연결을 끊을까요?') == QMessageBox.StandardButton.Yes:
+                self.after(lambda: run('nmcli', 'connection', 'down', 'id', name), 800)
+            return
+        if name in self.state.get('saved', ()):
+            command = ['nmcli', '--wait', '30', 'connection', 'up', 'id', name]
+        else:
+            command = ['nmcli', '--wait', '30', 'device', 'wifi', 'connect', name]
+            if closed:
+                key, ok = QInputDialog.getText(self, '와이파이', f'{name}의 암호', QLineEdit.EchoMode.Password)
+                if not ok or not key:
+                    return
+                command += ['password', key]
+        self.wifi_note.setText(f'{name}에 연결하는 중입니다…')
+
+        def end(r):
+            if r is None or r.returncode:
+                forget = name in self.state.get('saved', ()) and QMessageBox.question(self, '와이파이', f'{name}에 연결하지 못했습니다.\n저장된 암호를 지우고 새로 넣을까요?') == QMessageBox.StandardButton.Yes
+                if forget:
+                    run('nmcli', 'connection', 'delete', 'id', name)
+                elif name not in self.state.get('saved', ()):
+                    run('nmcli', 'connection', 'delete', 'id', name)            # 틀린 암호가 저장되지 않게
+                    QMessageBox.warning(self, '와이파이', f'{name}에 연결하지 못했습니다. 암호를 확인해 주세요.')
+            self.load()
+        Later(lambda: run(*command, seconds=45), end)
+
+    def show_blue(self, s):
+        s = s or {'has': False}
+        for w in (self.blue_on, self.pair):
+            w.setEnabled(s['has'])
+        self.pair.setEnabled(s.get('on', False))
+        self.blue_on.setChecked(s.get('on', False))
+        self.devices.clear()
+        for address, name, on in s.get('devices', []):
+            item = QListWidgetItem(QIcon.fromTheme('bluetooth'), name + ('   연결됨' if on else ''))
+            item.setData(Qt.ItemDataRole.UserRole, (address, on))
+            self.devices.addItem(item)
+        self.devices.setVisible(self.devices.count() > 0)
+        self.blue_note.setText('이 컴퓨터에서 블루투스 장치를 찾지 못했습니다.' if not s['has'] else '블루투스가 꺼져 있습니다.' if not s['on'] else '이름을 누르면 연결하거나 끊습니다.' if self.devices.count() else '연결한 적이 있는 기기가 없습니다.')
+
+    def toggle(self, item):
+        address, on = item.data(Qt.ItemDataRole.UserRole)
+        self.blue_note.setText('잠시만 기다려 주세요…')
+        self.after(lambda: run('bluetoothctl', 'disconnect' if on else 'connect', address, seconds=25))
+
+
+# ---------------------------------------------------------------- 화면
+
+POWER = ('qdbus6', 'org.kde.Solid.PowerManagement', '/org/kde/Solid/PowerManagement/Actions/BrightnessControl')
+
+
+def screens():
+    """켜져 있는 화면들: 이름, 지금 해상도와 고를 수 있는 해상도, 크기 배율"""
+    out = []
+    for o in json.loads(run('kscreen-doctor', '--json').stdout)['outputs']:
+        if not (o.get('connected') and o.get('enabled')):
+            continue
+        best = {}
+        for m in o['modes']:
+            key = (m['size']['width'], m['size']['height'])
+            if key not in best or m['refreshRate'] > best[key]['refreshRate']:
+                best[key] = m
+        now = next((m for m in o['modes'] if m['id'] == o['currentModeId']), None)
+        if now:                                          # 지금 쓰는 해상도는 지금의 주사율을 그대로
+            best[(now['size']['width'], now['size']['height'])] = now
+        out.append({'name': o['name'], 'mode': o['currentModeId'], 'scale': float(o.get('scale', 1)),
+                    'modes': [(f'{w} × {h}', m['id']) for (w, h), m in sorted(best.items(), reverse=True) if w >= 1024 and h >= 600]})
+    return out
+
+
+def brightness():
+    top, now = (run(*POWER, 'org.kde.Solid.PowerManagement.Actions.BrightnessControl.' + k).stdout.strip() for k in ('brightnessMax', 'brightness'))
+    return (int(now), int(top)) if top.isdigit() and now.isdigit() and int(top) > 0 else None
+
+
+class Display(Page):
+    def __init__(self, looks):
+        super().__init__()
+        self.top = 0
+        self.light = QSlider(Qt.Orientation.Horizontal, minimum=5, maximum=100)
+        self.wait = QTimer(self, interval=120, singleShot=True, timeout=lambda: run(*POWER, 'org.kde.Solid.PowerManagement.Actions.BrightnessControl.setBrightness', str(self.top * self.light.value() // 100)))
+        self.light.valueChanged.connect(lambda: self.wait.start())
+        self.light_card = Card(('밝기', self.light))
+        self.light_card.hide()
+        self.outputs = QVBoxLayout()
+        self.add(self.light_card)
+        self.box.addLayout(self.outputs)
+        self.add(Card(('눈이 편한 화면', button('시간 정하기…', lambda: launch('kcmshell6', 'kcm_nightlight'))),
+                      ('모니터 여러 대, 방향, 주사율', button('자세히…', lambda: launch('kcmshell6', 'kcm_kscreen')))))
+
+    def load(self):
+        Later(brightness, self.show_light)
+        Later(screens, self.show_screens)
+
+    def show_light(self, now):
+        self.light_card.setVisible(bool(now))
+        if now:
+            self.top = now[1]
+            self.light.blockSignals(True)
+            self.light.setValue(round(now[0] * 100 / now[1]))
+            self.light.blockSignals(False)
+
+    def show_screens(self, all_):
+        while self.outputs.count():
+            self.outputs.takeAt(0).widget().deleteLater()
+        for n, o in enumerate(all_ or []):
+            card = Card()
+            size, scale = QComboBox(), QComboBox()
+            for text, mode in o['modes']:
+                size.addItem(text, mode)
+            size.setCurrentIndex(size.findData(o['mode']))
+            values = sorted({1.0, 1.25, 1.5, 1.75, 2.0, o['scale']})
+            for v in values:
+                scale.addItem(f'{round(v * 100)}%', v)
+            scale.setCurrentIndex(values.index(o['scale']))
+            size.activated.connect(lambda _, o=o, w=size: self.change(o, 'mode', o['mode'], w.currentData()))
+            scale.activated.connect(lambda _, o=o, w=scale: self.change(o, 'scale', o['scale'], w.currentData()))
+            many = f'화면 {n + 1}의 ' if len(all_) > 1 else ''
+            card.row(many + '해상도', size)
+            card.row(many + '글자와 아이콘 크기', scale)
+            self.outputs.addWidget(card)
+
+    def change(self, o, what, old, new):
+        """바꾼 뒤 15초 안에 확인하지 않으면 되돌림: 화면이 안 보이게 되어도 저절로 돌아옴"""
+        if new is None or new == old:
+            return
+        put = lambda v: run('kscreen-doctor', f'output.{o["name"]}.{what}.{v}')
+        if put(new).returncode:
+            QMessageBox.warning(self, '화면', '바꾸지 못했습니다.')
+            return self.load()
+        ask = QMessageBox(QMessageBox.Icon.Question, '화면', '', parent=self)
+        keep = ask.addButton('이대로 쓰기', QMessageBox.ButtonRole.AcceptRole)
+        back = ask.addButton('되돌리기', QMessageBox.ButtonRole.RejectRole)
+        ask.setDefaultButton(back)
+        left = [15]
+
+        def tick():
+            if left[0] <= 0:
+                back.click()
+            ask.setText(f'이 화면이 잘 보이나요?\n{left[0]}초 뒤에 저절로 되돌아갑니다.')
+            left[0] -= 1
+        timer = QTimer(ask, interval=1000, timeout=tick)
+        tick()
+        timer.start()
+        ask.exec()
+        timer.stop()
+        if ask.clickedButton() is not keep:
+            put(old)
+        QTimer.singleShot(600, self.load)
+
+
+# ---------------------------------------------------------------- 소리
+
+def sound_state():
+    out = {}
+    for kind, default in (('sinks', 'get-default-sink'), ('sources', 'get-default-source')):
+        now = run('pactl', default).stdout.strip()
+        found = []
+        for d in json.loads(run('pactl', '--format=json', 'list', kind).stdout or '[]'):
+            if d['name'].endswith('.monitor') or d['name'] == 'auto_null':
+                continue
+            levels = [int(v['value_percent'].strip().rstrip('%')) for v in d.get('volume', {}).values()]
+            found.append({'id': d['name'], 'text': d.get('description') or d['name'], 'now': d['name'] == now, 'level': max(levels or [0]), 'mute': bool(d.get('mute'))})
+        out[kind] = found
+    return out
+
+
+class Sound(Page):
+    def __init__(self):
+        super().__init__()
+        self.parts = {}
+        for kind, one, title, level in (('sinks', 'sink', '소리가 나올 곳', '음량'), ('sources', 'source', '마이크', '마이크 크기')):
+            pick, slide, mute = QComboBox(), QSlider(Qt.Orientation.Horizontal, minimum=0, maximum=100), QCheckBox('끄기')
+            pick.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            pick.setMinimumWidth(320)
+            pick.activated.connect(lambda _, w=pick, k=one: (run('pactl', f'set-default-{k}', w.currentData()), QTimer.singleShot(300, self.load)))
+            wait = QTimer(self, interval=60, singleShot=True, timeout=lambda k=one, w=slide: run('pactl', f'set-{k}-volume', f'@DEFAULT_{k.upper()}@', f'{w.value()}%'))
+            slide.valueChanged.connect(lambda _, t=wait: t.start())
+            mute.clicked.connect(lambda on, k=one: run('pactl', f'set-{k}-mute', f'@DEFAULT_{k.upper()}@', '1' if on else '0'))
+            card = Card((title, pick), (level, slide, mute))
+            self.parts[kind] = (card, pick, slide, mute)
+            self.add(card)
+        self.none = soft('소리 장치를 찾지 못했습니다.')
+        self.none.hide()
+        self.add(self.none, Card(('앱마다 음량 정하기', button('자세히…', lambda: launch('kcmshell6', 'kcm_pulseaudio')))))
+
+    def load(self):
+        Later(sound_state, self.show_state)
+
+    def show_state(self, s):
+        s = s or {'sinks': [], 'sources': []}
+        for kind, (card, pick, slide, mute) in self.parts.items():
+            card.setVisible(bool(s[kind]))
+            pick.clear()
+            for d in s[kind]:
+                pick.addItem(d['text'], d['id'])
+                if d['now']:
+                    pick.setCurrentIndex(pick.count() - 1)
+                    slide.blockSignals(True)
+                    slide.setValue(min(d['level'], 100))
+                    slide.blockSignals(False)
+                    mute.setChecked(d['mute'])
+        self.none.setVisible(not s['sinks'])
+
+
+# ---------------------------------------------------------------- 시스템
+
+def facts():
+    def read(path):
+        try:
+            with open(path) as f:
+                return f.read()
+        except OSError:
+            return ''
+    cpu = next((line.split(':', 1)[1].strip() for line in read('/proc/cpuinfo').splitlines() if line.startswith('model name')), '알 수 없음')
+    memory = next((int(line.split()[1]) for line in read('/proc/meminfo').splitlines() if line.startswith('MemTotal')), 0)
+    disk = shutil.disk_usage('/')
+    maker, model = read('/sys/class/dmi/id/sys_vendor').strip(), read('/sys/class/dmi/id/product_name').strip()
+    return {'컴퓨터': f'{maker} {model}'.strip() or '알 수 없음', '프로세서': cpu, '메모리': f'{memory / 1048576:.1f} GB',
+            '저장 공간': f'{disk.total / 1e9:.0f} GB 가운데 {disk.free / 1e9:.0f} GB 남음', '버전': 'SonogonOS ' + (read('/usr/lib/sonogon/release').split() + ['', ''])[1]}
+
+
+class System(Page):
+    def __init__(self):
+        super().__init__()
+        self.about = Card()
+        self.texts = {}
+        for name in ('컴퓨터', '프로세서', '메모리', '저장 공간', '버전'):
+            self.texts[name] = QLabel()
+            self.texts[name].setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.about.row(name, self.texts[name])
+        self.name = QLabel()
+        more = Card()
+        more.row('내 이름', self.name, button('바꾸기…', self.rename))
+        more.row('날짜와 시간', button('바꾸기…', lambda: launch('kcmshell6', 'kcm_clock')))
+        more.row('전원과 절전', button('바꾸기…', lambda: launch('kcmshell6', 'kcm_powerdevilprofilesconfig')))
+        more.row('라이선스와 소스 코드', button('보기…', lambda: launch('/usr/lib/sonogon/about')))
+        last = Card()
+        last.row('컴퓨터 초기화', button('초기화…', lambda: launch('/usr/lib/sonogon/reset')), note='파일, 앱, 설정을 모두 지우고 처음 상태로 되돌립니다.')
+        self.add(self.about, more, last)
+
+    def load(self):
+        for name, text in facts().items():
+            self.texts[name].setText(text)
+        import pwd
+        self.name.setText(pwd.getpwuid(os.getuid()).pw_gecos.split(',')[0])
+
+    def rename(self):
+        text, ok = QInputDialog.getText(self, '내 이름', '잠금 화면과 메뉴에 보일 이름', text=self.name.text())
+        text = ' '.join(text.split())[:40]
+        if not ok or not text:
+            return
+        if set(text) & set(':,=') or run('busctl', 'call', 'org.freedesktop.Accounts', f'/org/freedesktop/Accounts/User{os.getuid()}', 'org.freedesktop.Accounts.User', 'SetRealName', 's', text).returncode:
+            QMessageBox.warning(self, '내 이름', '바꾸지 못했습니다. 쌍점(:), 쉼표(,), 등호(=)는 쓸 수 없습니다.')
+        self.load()
+
+
+# ---------------------------------------------------------------- 창
+
+class Window(QWidget):
+    PAGES = [('connect', '연결', 'network-wireless', '와이파이 인터넷 블루투스 이어폰 네트워크 랜'), ('display', '화면', 'video-display', '밝기 해상도 글자 크기 모니터 야간'),
+             ('sound', '소리', 'audio-volume-high', '음량 볼륨 스피커 마이크 이어폰'), ('look', '꾸미기', 'preferences-desktop-theme-global', '배경화면 테마 다크 어두운 밝은 모드 작업 표시줄 위젯'),
+             ('lock', '잠금과 암호', 'preferences-desktop-user-password', '비밀번호 자동 잠금 보안'), ('update', '소프트웨어 업데이트', 'system-software-update', '새 버전'),
+             ('system', '시스템', 'computer', '정보 메모리 저장 공간 이름 날짜 시간 전원 절전 초기화 라이선스')]
+
+    def __init__(self, first):
+        super().__init__()
+        self.setWindowTitle('설정')
+        self.setStyleSheet(STYLE)
+        self.resize(940, 660)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(14, 14, 0, 14)
+        outer.setSpacing(18)
+        left = QVBoxLayout()
+        left.addWidget(QLabel('설정', objectName='brand'))
+        self.find = QLineEdit(placeholderText='설정 찾기', clearButtonEnabled=True)
+        self.find.setMinimumHeight(36)
+        self.find.textChanged.connect(self.filter)
+        self.find.returnPressed.connect(self.first_found)
+        left.addWidget(self.find)
+        self.side = QListWidget(objectName='side')
+        self.side.setIconSize(QSize(22, 22))
+        for key, title, icon, words in self.PAGES:
+            item = QListWidgetItem(QIcon.fromTheme(icon), title)
+            item.setData(Qt.ItemDataRole.UserRole, title + ' ' + words)
+            self.side.addItem(item)
+        left.addWidget(self.side, 1)
+        more = button('고급 설정', lambda: launch('systemsettings'))
+        more.setToolTip('프린터, 키보드, 단축키처럼 여기에 없는 것')
+        more.setMinimumHeight(38)
+        left.addWidget(more)
+        holder = QWidget()
+        holder.setLayout(left)
+        left.setContentsMargins(0, 0, 0, 0)
+        holder.setFixedWidth(218)
+        outer.addWidget(holder)
+        right = QVBoxLayout()
+        self.title = QLabel(objectName='title')
+        right.addWidget(self.title)
+        self.stack = QStackedWidget()
+        right.addWidget(self.stack, 1)
+        outer.addLayout(right, 1)
+        self.made = {}
+        for _ in self.PAGES:
+            self.stack.addWidget(QWidget())
+        self.side.currentRowChanged.connect(self.open)
+        keys = [p[0] for p in self.PAGES]
+        self.side.setCurrentRow(keys.index(first) if first in keys else 0)
+
+    def make(self, key):
+        """화면은 처음 열 때 만듦 (창이 빨리 뜨게)"""
+        if key == 'look':
+            looks = tool('customize')
+            w = QTabWidget()
+            w.setDocumentMode(True)
+            w.addTab(looks.Wallpaper(), '배경화면')
+            for name, kind in (('밝은/어두운 모드', looks.Mode), ('작업 표시줄', looks.Taskbar), ('위젯', looks.Widgets)):
+                w.addTab(kind(), name)
+            w.currentChanged.connect(lambda i: getattr(w.widget(i), 'read', lambda: None)())
+            return w, None
+        if key in ('lock', 'update'):
+            inner = tool('lock-settings').Window(False) if key == 'lock' else tool('update').window_class()()
+            inner.setMinimumWidth(0)
+            inner.setMaximumWidth(16777215)
+            card = Card()
+            card.box.addWidget(inner)
+            page = Page()
+            page.add(card)
+            page.load = inner.load if key == 'lock' else (lambda: None)
+            return self.scroll(page), page
+        page = {'connect': Connect, 'display': lambda: Display(None), 'sound': Sound, 'system': System}[key]()
+        return self.scroll(page), page
+
+    def scroll(self, page):
+        page.box.addStretch()
+        page.setContentsMargins(0, 0, 18, 0)
+        area = QScrollArea(widgetResizable=True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setWidget(page)
+        area.viewport().setAutoFillBackground(False)
+        page.setAutoFillBackground(False)
+        return area
+
+    def open(self, i):
+        if i < 0:
+            return
+        key, title, *_ = self.PAGES[i]
+        self.title.setText(title)
+        if key not in self.made:
+            shown, page = self.make(key)
+            old = self.stack.widget(i)
+            self.stack.insertWidget(i, shown)
+            self.stack.removeWidget(old)
+            self.made[key] = page
+        self.stack.setCurrentIndex(i)
+        if self.made[key]:
+            self.made[key].load()
+
+    def filter(self, text):
+        words = text.lower().split()
+        for i in range(self.side.count()):
+            item = self.side.item(i)
+            item.setHidden(not all(w in item.data(Qt.ItemDataRole.UserRole).lower() for w in words))
+
+    def first_found(self):
+        for i in range(self.side.count()):
+            if not self.side.item(i).isHidden():
+                return self.side.setCurrentRow(i)
+
+    def closeEvent(self, e):
+        update = self.made.get('update')
+        if update:
+            for w in update.findChildren(QWidget):
+                if getattr(w, 'work', None) and hasattr(w, 'found'):             # 업데이트를 받는 중
+                    QMessageBox.information(self, '설정', '업데이트를 받고 있습니다. 다 받은 다음 닫아 주세요.')
+                    return e.ignore()
+
+
+def main():
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName('설정')
+    app.setDesktopFileName('sonogon-settings')
+    app.setWindowIcon(QIcon.fromTheme('preferences-system'))
+    window = Window(sys.argv[1] if len(sys.argv) > 1 else 'connect')
+    window.show()
+    return app.exec()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

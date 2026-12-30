@@ -1,3 +1,3 @@
 [General]
-Prepend=systemsettings.desktop;sonogon-market.desktop;org.kde.dolphin.desktop;org.kde.konsole.desktop;preferred://browser;org.kde.kate.desktop;libreoffice-startcenter.desktop;org.kde.plasma-systemmonitor.desktop;
+Prepend=sonogon-settings.desktop;sonogon-market.desktop;org.kde.dolphin.desktop;org.kde.konsole.desktop;preferred://browser;org.kde.kate.desktop;libreoffice-startcenter.desktop;org.kde.plasma-systemmonitor.desktop;
 IgnoreDefaults=true

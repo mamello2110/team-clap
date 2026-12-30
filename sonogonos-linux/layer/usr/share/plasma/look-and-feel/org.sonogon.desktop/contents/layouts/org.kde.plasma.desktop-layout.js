@@ -14,7 +14,7 @@ for (const panel of panels()) {
         if (widget.type === 'org.kde.plasma.icontasks') {      // 맨 앞에 소노곤 AI
             widget.currentConfigGroup = ['General'];
             const now = String(widget.readConfig('launchers', '')).split(',').filter(x => x).map(x => /manage-software|discover/.test(x) ? 'applications:sonogon-market.desktop' : x);
-            widget.writeConfig('launchers', ['applications:sonogon-ai.desktop', ...now]);
+            widget.writeConfig('launchers', ['applications:sonogon-ai.desktop', ...now.map(x => /systemsettings/.test(x) ? 'applications:sonogon-settings.desktop' : x)]);
         }
         if (widget.type === 'org.kde.plasma.digitalclock') {
             widget.currentConfigGroup = ['Appearance'];

@@ -7,4 +7,5 @@ Keywords=update;upgrade;업데이트;새 버전;
 Icon=system-software-update
 Exec=/usr/lib/sonogon/update
 Terminal=false
+NoDisplay=true
 Categories=Settings;
