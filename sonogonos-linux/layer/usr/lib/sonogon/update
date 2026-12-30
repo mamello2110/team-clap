@@ -52,16 +52,53 @@ def watch():
                 os.makedirs(os.path.dirname(SEEN), exist_ok=True)
                 with open(SEEN, 'w') as f:
                     f.write(today)
-                r = subprocess.run(['notify-send', '--app-name=소프트웨어 업데이트', '--icon=system-software-update', '--urgency=critical', '--action=go=업데이트하기', '--action=later=나중에',
-                                    '업데이트를 찾았어요', f'SonogonOS {info["version"]} 버전이 나왔습니다.'], capture_output=True, text=True, timeout=wait)
-                if r.stdout.strip() == 'go':
-                    subprocess.Popen(['/usr/lib/sonogon/update', '--go'], start_new_session=True)
+                subprocess.run([sys.argv[0], '--notify', info['version']], timeout=wait)
         except subprocess.TimeoutExpired:
             pass
         except Exception as e:
             print('업데이트 확인:', e, file=sys.stderr)
             wait = 1800                                  # 인터넷이 아직 없을 때
         time.sleep(wait)
+
+
+def notify(version):
+    """단추가 있는 알림. notify-send는 Plasma에서 단추를 빼 버리는 일이 있어 알림 서버에 직접 보냄"""
+    from PyQt6.QtCore import QCoreApplication, QMetaType, QObject, QTimer, pyqtSlot
+    from PyQt6.QtDBus import QDBusArgument, QDBusConnection, QDBusMessage
+    app = QCoreApplication(sys.argv[:1])
+    bus = QDBusConnection.sessionBus()
+    place = ('org.freedesktop.Notifications', '/org/freedesktop/Notifications', 'org.freedesktop.Notifications')
+
+    class Listen(QObject):
+        number = 0
+
+        @pyqtSlot(QDBusMessage)
+        def pressed(self, message):
+            number, action = message.arguments()[:2]
+            if number == self.number and action in ('go', 'default'):
+                subprocess.Popen([sys.argv[0]] + (['--go'] if action == 'go' else []), start_new_session=True)
+
+        @pyqtSlot(QDBusMessage)
+        def closed(self, message):
+            if message.arguments()[0] == self.number:
+                QTimer.singleShot(500, app.quit)
+
+    listen = Listen()
+    bus.connect(*place, 'ActionInvoked', listen.pressed)
+    bus.connect(*place, 'NotificationClosed', listen.closed)
+    zero = QDBusArgument()
+    zero.add(0, QMetaType.Type.UInt.value)
+    buttons = QDBusArgument()
+    buttons.add(['default', '자세히', 'go', '업데이트하기', 'later', '나중에'], QMetaType.Type.QStringList.value)
+    call = QDBusMessage.createMethodCall(*place, 'Notify')
+    call.setArguments(['소프트웨어 업데이트', zero, 'system-software-update', '업데이트를 찾았어요', f'SonogonOS {version} 버전이 나왔습니다.',
+                       buttons, {'desktop-entry': 'sonogon-update'}, 0])
+    answer = bus.call(call, timeout=60000)
+    if answer.type() != QDBusMessage.MessageType.ReplyMessage:
+        print('알림:', answer.errorMessage(), file=sys.stderr)
+        return 1
+    listen.number = answer.arguments()[0]
+    return app.exec()
 
 
 def window(go):
@@ -192,4 +229,9 @@ def window(go):
 
 
 if __name__ == '__main__':
-    sys.exit(watch() if '--watch' in sys.argv else window('--go' in sys.argv))
+    if '--watch' in sys.argv:
+        watch()
+    elif sys.argv[1:2] == ['--notify']:
+        sys.exit(notify(sys.argv[2]))
+    else:
+        sys.exit(window('--go' in sys.argv))
