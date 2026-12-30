@@ -1,6 +1,6 @@
 // PS/2 키보드와 마우스, 그리고 QEMU/VMware의 절대 좌표 마우스
 //
-// 인터럽트에서는 바이트만 쌓아 두고, 해석은 메인 루프의 input_poll()에서 합니다.
+// 인터럽트에서는 바이트만 쌓아 두고, 해석은 메인 루프의 ps2_poll()에서 합니다.
 #include "pc.h"
 #include "../kernel/gfx.h"
 
@@ -36,6 +36,7 @@ static struct vm vm_call(u32 cmd, u32 arg)
 static void vm_mouse_init(void)
 {
     vm_mouse = false;
+    if (!cpu_virtual()) return;
     struct vm r = vm_call(10, 0);
     if (r.a == 0xFFFFFFFF || r.b != 0x564D5868) return;
     vm_call(41, 0x45414552);                         // 켜기
@@ -43,6 +44,20 @@ static void vm_mouse_init(void)
     if (vm_call(39, 1).a != 0x3442554A) return;
     vm_call(41, 0x53424152);                         // 절대 좌표 요청
     vm_mouse = true;
+}
+
+bool ps2_mouse_init(void)
+{
+    ps2_cmd(0xA8);
+    if (mouse_cmd(0xF6) < 0) return false;
+    static const u8 rates[] = { 200, 100, 80 };      // 이 순서로 보내면 휠이 켜짐
+    for (int i = 0; i < 3; i++) mouse_cmd(0xF3), mouse_cmd(rates[i]);
+    mouse_cmd(0xF2);
+    if (ps2_read() == 3) packet_size = 4;
+    mouse_cmd(0xF3), mouse_cmd(100);
+    bool ok = mouse_cmd(0xF4) == 0xFA;
+    vm_mouse_init();
+    return ok;
 }
 
 void ps2_init(void)
@@ -58,22 +73,14 @@ void ps2_init(void)
     ps2_data(0xF4);
     ps2_read();
 
-    ps2_cmd(0xA8);
-    mouse_cmd(0xF6);
-    static const u8 rates[] = { 200, 100, 80 };      // 이 순서로 보내면 휠이 켜짐
-    for (int i = 0; i < 3; i++) mouse_cmd(0xF3), mouse_cmd(rates[i]);
-    mouse_cmd(0xF2);
-    if (ps2_read() == 3) packet_size = 4;
-    mouse_cmd(0xF3), mouse_cmd(100);
-    mouse_cmd(0xF4);
-    vm_mouse_init();
+    ps2_mouse_init();
 }
 
-void ps2_irq(void)
+void ps2_take(bool mouse_only)
 {
     for (int i = 0; i < 16; i++) {
         u8 st = inb(0x64);
-        if (!(st & 1)) break;
+        if (!(st & 1) || (mouse_only && !(st & 0x20))) break;
         u16 v = inb(0x60) | (st & 0x20 ? 0x100 : 0);
         if ((u8)(raw_in + 1) != raw_out) raw[raw_in] = v, raw_in++;
     }
@@ -112,7 +119,7 @@ static void mouse_byte(u8 v)
     input_mouse(mouse_x + dx, mouse_y - dy, packet[0] & 7, wheel);
 }
 
-void input_poll(void)
+void ps2_poll(void)
 {
     while (raw_in != raw_out) {
         u16 v = raw[raw_out];

@@ -109,6 +109,14 @@ for (n, s), px in zip(jobs, json.loads(done.stdout)):
         icon_bits += struct.pack('<I', a << 24 | r << 16 | g << 8 | b)
 (OUT / 'icons.bin').write_bytes(icon_bits)
 
+# 윈도우용 EXE의 아이콘
+from PIL import Image
+sizes = [256, 64, 48, 32, 24, 16]
+done = subprocess.run(['node', str(ROOT / 'tools/raster.js')], check=True, capture_output=True, text=True,
+                      input=json.dumps([{'svg': svg['logo'], 'size': n} for n in sizes]))
+logos = [Image.frombytes('RGBA', (n, n), bytes(px)) for n, px in zip(sizes, json.loads(done.stdout))]
+logos[0].save(ROOT / 'windows/logo.ico', sizes=[(n, n) for n in sizes], append_images=logos[1:])
+
 (OUT / 'assets_gen.h').write_text(f'''// tools/gen_assets.py가 만든 파일입니다. 직접 고치지 마세요.
 #pragma once
 enum {{ {', '.join('ICON_' + n.upper() for n in names)}, ICON_COUNT }};

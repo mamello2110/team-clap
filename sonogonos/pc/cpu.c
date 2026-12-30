@@ -38,16 +38,7 @@ void cpu_init(void)
     outb(0x40, divisor);
     outb(0x40, divisor >> 8);
 
-    outb(0x3F9, 0); outb(0x3FB, 0x80); outb(0x3F8, 1); outb(0x3F9, 0);
-    outb(0x3FB, 3); outb(0x3FA, 0xC7);
-}
-
-void serial_write(const char *s)
-{
-    for (; *s; s++) {
-        for (int i = 0; i < 10000 && !(inb(0x3FD) & 0x20); i++) { }
-        outb(0x3F8, *s);
-    }
+    serial_init();
 }
 
 void isr_handler(struct regs *r)
@@ -61,7 +52,7 @@ void isr_handler(struct regs *r)
 
     int irq = r->no - 32;
     if (irq == 0) ticks_ms += TICK_MS;
-    if (irq == 1 || irq == 12) ps2_irq();
+    if (irq == 1 || irq == 12) ps2_take(false);
     if (irq >= 8) outb(0xA0, 0x20);
     outb(0x20, 0x20);
 }
@@ -71,23 +62,6 @@ void cpu_wait(void)
     asm volatile("cli");
     if (ps2_waiting() || input_pending()) asm volatile("sti");
     else asm volatile("sti; hlt");                   // sti 직후 한 명령은 끼어들 수 없어 안전
-}
-
-void cpu_name(char *out, int cap)
-{
-    u32 a, r[13] = { 0 };
-    asm volatile("cpuid" : "=a"(a), "=b"(r[0]), "=c"(r[1]), "=d"(r[2]) : "a"(0x80000000));
-    if (a >= 0x80000004 && a < 0x80010000) {
-        for (int i = 0; i < 3; i++)
-            asm volatile("cpuid" : "=a"(r[i * 4]), "=b"(r[i * 4 + 1]), "=c"(r[i * 4 + 2]), "=d"(r[i * 4 + 3])
-                         : "a"(0x80000002 + i));
-    } else {
-        asm volatile("cpuid" : "=a"(a), "=b"(r[0]), "=d"(r[1]), "=c"(r[2]) : "a"(0));
-        r[3] = 0;
-    }
-    const char *s = (const char *)r;
-    while (*s == ' ') s++;
-    strcopy(out, *s ? s : "x86", cap);
 }
 
 void sys_reboot(void)

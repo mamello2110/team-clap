@@ -106,6 +106,13 @@ void input_key(u8 v)
     else key_event(big ? shift[c] : base, base);
 }
 
+void input_press(int key, int base, int m)
+{
+    mods = m;
+    if (key == ' ' && m & MOD_SHIFT) key_event(K_HANGUL, 0);
+    else if (key) key_event(key, base);
+}
+
 bool input_pending(void) { return q_in != q_out; }
 
 bool input_next(struct input *out)

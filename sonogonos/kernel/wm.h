@@ -72,6 +72,7 @@ void wm_redraw_part(struct window *, int x, int y, int w, int h);
 bool wm_focused(const struct window *);
 void wm_files_changed(void);
 void wm_theme_changed(void);
+void wm_notice(const char *);                        // 화면 위쪽에 15초 동안 보이는 한 줄 알림
 
 // ui.c: 앱들이 같이 쓰는 부품
 struct button { rect r; const char *label; int style; };

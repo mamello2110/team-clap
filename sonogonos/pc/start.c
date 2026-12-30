@@ -28,6 +28,8 @@ void screen_put(int x, int y, const u32 *px, int n)
     else for (; n--; px++, dst += 3) dst[0] = *px, dst[1] = *px >> 8, dst[2] = *px >> 16;
 }
 
+void input_poll(void) { ps2_poll(); }
+
 void kmain(const struct bootinfo *bi)
 {
     cpu_init();

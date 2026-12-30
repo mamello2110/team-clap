@@ -561,6 +561,33 @@ static void popup_click(int id)
     }
 }
 
+// ---------------------------------------------------------------- 알림: 위쪽 가운데에 잠깐 떴다가 사라짐
+
+static char notice[160];
+static u32 notice_ms;
+
+static rect notice_rect(void)
+{
+    int w = imin(gfx_text_w(notice, FONT_UI) + 40, gfx_w - 16);
+    return (rect){ (gfx_w - w) / 2, 14, w, 44 };
+}
+
+void wm_notice(const char *s)
+{
+    if (*notice) damage(gfx_shadow_area(notice_rect()));
+    strcopy(notice, s, sizeof notice);
+    notice_ms = ticks_ms;
+    if (*notice) damage(gfx_shadow_area(notice_rect()));
+}
+
+static void draw_notice(void)
+{
+    rect r = notice_rect();
+    gfx_shadow(r);
+    gfx_round_frame(r.x, r.y, r.w, r.h, 8, DARK_LINE, 0x2A2A28);
+    gfx_text_fit(r.x + 20, r.y + 12, r.w - 40, notice, FONT_UI, WHITE);
+}
+
 // ---------------------------------------------------------------- 합성
 
 static void render(void)
@@ -580,6 +607,7 @@ static void render(void)
             if (!z[i]->minimized && rect_and(gfx_shadow_area(z[i]->frame), d).w) draw_window(z[i], d);
         if (d.y + d.h > gfx_h - TASKBAR - 40) draw_taskbar();
         if (popup && rect_and(gfx_shadow_area(popup_rect()), d).w) draw_popup();
+        if (*notice) draw_notice();
         gfx_present(d.x, d.y, d.w, d.h);
     }
 }
@@ -809,6 +837,7 @@ static void key(const struct input *in)
 
 static void tick(void)
 {
+    if (*notice && ticks_ms - notice_ms > 15000) wm_notice("");
     static u32 last_tick, last_clock;
     if (ticks_ms - last_tick >= 100) {
         last_tick = ticks_ms;

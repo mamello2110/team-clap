@@ -3,13 +3,25 @@ import json, os, shutil, socket, subprocess, tempfile, time
 from PIL import Image
 
 
+def uefi(usb, *extra, secure=False):
+    """요즘 PC처럼 UEFI로 켜고, usb 이미지를 USB 메모리로 꽂은 가상 PC의 옵션"""
+    vars_ = tempfile.mktemp(suffix='.fd')
+    kind = '.ms' if secure else ''
+    shutil.copy(f'/usr/share/OVMF/OVMF_VARS_4M{kind}.fd', vars_)
+    return ('-machine', 'q35,smm=on',
+            '-drive', f'if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M{kind or ""}.fd',
+            '-drive', f'if=pflash,format=raw,unit=1,file={vars_}',
+            '-drive', f'if=none,id=usb,format=raw,snapshot=on,file={usb}',
+            '-device', 'qemu-xhci', '-device', 'usb-storage,drive=usb', '-net', 'none', *extra)
+
+
 class VM:
-    def __init__(self, *drive, mem=128, extra=()):
+    def __init__(self, *drive, mem=128, extra=(), exe='qemu-system-i386'):
         self.dir = tempfile.mkdtemp()
         self.log = os.path.join(self.dir, 'serial.log')
         sock = os.path.join(self.dir, 'qmp')
         self.proc = subprocess.Popen(
-            ['qemu-system-i386', '-m', str(mem), '-display', 'none', '-serial', 'file:' + self.log,
+            [exe, '-m', str(mem), '-display', 'none', '-serial', 'file:' + self.log,
              '-qmp', f'unix:{sock},server,nowait', '-rtc', 'base=2026-12-29T15:04:00', *drive, *extra])
         for _ in range(100):
             try:

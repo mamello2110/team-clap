@@ -1,7 +1,7 @@
 // 메모리: 비어 있는 공간을 잘라서 나눠 주고 돌려받습니다.
 #include "sys.h"
 
-struct block { u32 size; u32 used; struct block *prev, *next; };   // 16바이트
+struct block { u32 size, used; struct block *prev, *next; } __attribute__((aligned(16)));
 
 u32 mem_total_kb;
 static struct block *heap;
@@ -9,8 +9,8 @@ static u32 used_bytes, image;
 
 void mem_init(void *start, void *end, u32 total_kb, u32 image_kb)
 {
-    heap = (struct block *)(((u32)start + 15) & ~15u);
-    *heap = (struct block){ .size = ((u32)end - (u32)heap - sizeof *heap) & ~15u };
+    heap = (struct block *)(((uintptr_t)start + 15) & ~(uintptr_t)15);
+    *heap = (struct block){ .size = (u32)((uintptr_t)end - (uintptr_t)heap - sizeof *heap) & ~15u };
     mem_total_kb = total_kb;
     image = image_kb;
 }
@@ -38,7 +38,7 @@ void kfree(void *p)
 {
     if (!p) return;
     struct block *b = (struct block *)p - 1;
-    if (b->used != 1) panic("잘못된 메모리 해제", (u32)p);
+    if (b->used != 1) panic("잘못된 메모리 해제", (uintptr_t)p);
     b->used = 0;
     used_bytes -= b->size + sizeof *b;
     if (b->next && !b->next->used) {

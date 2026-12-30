@@ -2,7 +2,7 @@
 #pragma once
 #include "base.h"
 
-// 하드웨어마다 따로 만드는 것: PC는 pc/, 웹 브라우저는 web/machine.c
+// 하드웨어마다 따로 만드는 것: BIOS는 pc/, UEFI는 uefi/, 웹 브라우저는 web/
 extern volatile u32 ticks_ms;                        // 켜진 뒤 지난 시간 (1/1000초)
 struct datetime { int year, mon, day, hour, min, sec, wday; };
 void time_now(struct datetime *);
@@ -48,6 +48,7 @@ struct input {
 };
 void input_screen(int width, int height);            // 마우스가 다닐 수 있는 범위
 void input_key(u8 scancode);                         // PC 키보드 신호(스캔코드 세트 1) 한 바이트
+void input_press(int key, int base, int mods);       // 이미 해석된 키 (UEFI). key가 0이면 mods만 바꿈
 void input_mouse(int x, int y, int buttons, int wheel);
 bool input_next(struct input *);                     // 쌓인 입력을 하나 꺼냄
 bool input_pending(void);
