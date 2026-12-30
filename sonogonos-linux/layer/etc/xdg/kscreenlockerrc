@@ -1,6 +1,7 @@
 [Daemon]
 Autolock=false
-LockOnResume=false
+LockOnResume=true
+LockOnStart=true
 
 [Greeter][Wallpaper][org.kde.image][General]
 Image=file:///usr/share/wallpapers/SonogonOS/

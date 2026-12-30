@@ -26,6 +26,12 @@ app=/usr/share/applications/org.kubuntu.manage-software.desktop
 [ -e "$app" ] && sed "s|^Name=.*|&\nName[ko]=프로그램 설치|" "$app" > /usr/local/share/applications/org.kubuntu.manage-software.desktop
 rm -f /etc/xdg/autostart/{geoclue-demo-agent,spice-vdagent,kup-daemon,orca-autostart,im-launch}.desktop
 
+# 잠금 화면: 원래 파일은 옆으로 옮겨서, 업데이트가 와도 우리 화면이 남게 함 (우리 파일은 layer/에서 다시 복사됨)
+lock=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreenUi.qml
+if ! dpkg-divert --list $lock | grep -q .; then
+    cp $lock /tmp/lock.qml; dpkg-divert --quiet --local --no-rename --divert $lock.kde --add $lock; mv /tmp/lock.qml $lock
+fi
+
 # 서비스
 systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sddm.service 2>/dev/null
 systemctl --root=/ mask apport.service whoopsie.service fwupd-refresh.timer motd-news.timer snapd.service systemd-networkd-wait-online.service 2>/dev/null
