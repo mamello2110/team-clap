@@ -1,0 +1,11 @@
+#!/bin/sh
+# 크롬이 아직 준비 중이면 끝날 때까지 기다렸다가 엽니다.
+state() { systemctl show -P ActiveState sonogon-chrome.service; }
+if [ ! -x /opt/google/chrome/google-chrome ]; then
+    if [ "$(state)" = activating ]; then
+        notify-send -a SonogonOS -i web-browser "Chrome 준비 중" "처음 한 번만 설치합니다. 끝나면 바로 열립니다."
+        while [ "$(state)" = activating ]; do sleep 1; done
+    fi
+    [ -x /opt/google/chrome/google-chrome ] || exec notify-send -u critical -a SonogonOS -i dialog-error "Chrome을 설치하지 못했습니다" "윈도우에서 SonogonOS-E.exe를 다시 실행해 주세요."
+fi
+exec /opt/google/chrome/google-chrome --password-store=basic --no-first-run --no-default-browser-check "$@"

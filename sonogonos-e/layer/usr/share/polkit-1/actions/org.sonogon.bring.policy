@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>SonogonOS</vendor>
+  <!-- 자기 컴퓨터의 자기 파일을 읽어 오기만 하므로 묻지 않음 -->
+  <action id="org.sonogon.bring">
+    <description>Copy files from SonogonOS S</description>
+    <description xml:lang="ko">S에서 파일 가져오기</description>
+    <message>Authentication is required to copy the files</message>
+    <message xml:lang="ko">파일을 가져오려면 확인이 필요합니다</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/sonogon/bring-system</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,90 @@
+#!/usr/bin/python3
+"""암호 정하기와 바꾸기. 첫 설정(setup)도 여기의 기능을 씁니다."""
+import getpass
+import subprocess
+import sys
+
+from PyQt6.QtCore import QThread, pyqtSignal
+
+
+def has_password():
+    return subprocess.run(['passwd', '-S', getpass.getuser()], capture_output=True, text=True).stdout.split()[1:2] != ['NP']
+
+
+class Change(QThread):
+    """끝 번호는 set-password의 것: 0 바꿈, 3 지금 암호가 틀림, 4 쓸 수 없는 암호"""
+    done = pyqtSignal(int)
+
+    def __init__(self, old, new):
+        super().__init__()
+        self.text = f'{old}\0{new}\0'
+
+    def run(self):
+        try:
+            code = subprocess.run(['pkexec', '/usr/lib/sonogon/set-password'], input=self.text.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode
+        except (OSError, subprocess.TimeoutExpired):
+            code = 1
+        if not code:
+            screen_lock(bool(self.text.split('\0')[1]))
+        self.done.emit(code)
+
+
+def screen_lock(on):
+    for key in ('/lock/enabled', '/lock/sleep-activation'):
+        subprocess.run(['xfconf-query', '-c', 'xfce4-screensaver', '-p', key, '-n', '-t', 'bool', '-s', 'true' if on else 'false'])
+
+
+def write(key, value):                                   # S의 첫 설정이 부르는 이름. E에서는 screen_lock이 대신함
+    pass
+
+
+def apply():
+    pass
+
+
+def main():
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QPushButton, QVBoxLayout
+    app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon.fromTheme('sonogon-lock'))
+    box = QDialog(windowTitle='암호')
+    box.setFixedWidth(420)
+    page = QVBoxLayout(box)
+    page.setContentsMargins(24, 22, 24, 22)
+    page.setSpacing(12)
+    had = has_password()
+    text = QLabel('컴퓨터를 켜거나 잠금을 풀 때 씁니다. 잊어버리면 되찾을 수 없습니다.' + (' 새 암호를 비워 두면 암호를 없앱니다.' if had else ''), wordWrap=True)
+    page.addWidget(text)
+    fields = [QLineEdit(placeholderText=t, echoMode=QLineEdit.EchoMode.Password, minimumHeight=36) for t in ('지금 암호', '새 암호 (영문, 숫자, 기호 4글자 이상)', '한 번 더')]
+    for f in fields:
+        page.addWidget(f)
+    fields[0].setVisible(had)
+    note, go = QLabel('', wordWrap=True), QPushButton('바꾸기' if had else '정하기', minimumHeight=38)
+    page.addWidget(note)
+    page.addWidget(go)
+
+    def end(code):
+        box.work.wait()
+        go.setEnabled(True)
+        note.setText({0: '바꿨습니다.', 3: '지금 암호가 맞지 않습니다.', 4: '영문, 숫자, 기호로 4글자 이상 정해 주세요.'}.get(code, '바꾸지 못했습니다. 다시 해 주세요.'))
+        if not code:
+            fields[0].setVisible(bool(fields[1].text()))
+            for f in fields:
+                f.clear()
+
+    def start():
+        if fields[1].text() != fields[2].text():
+            return note.setText('두 암호가 서로 다릅니다.')
+        if not fields[1].text() and not had:
+            return note.setText('암호를 넣어 주세요.')
+        go.setEnabled(False)
+        box.work = Change(fields[0].text(), fields[1].text())
+        box.work.done.connect(end)
+        box.work.start()
+    go.clicked.connect(start)
+    box.show()
+    return app.exec()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

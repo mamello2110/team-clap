@@ -1,10 +1,11 @@
 active_text_color=#2B3734
 inactive_text_color=#8A9893
-button_layout=O|HMC
-button_offset=6
+button_layout=|HMC
+button_offset=8
 button_spacing=0
 full_width_title=true
-title_alignment=center
+title_alignment=left
+title_horizontal_offset=6
 title_shadow_active=false
 title_shadow_inactive=false
 title_vertical_offset_active=1

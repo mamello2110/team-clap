@@ -1,20 +1,39 @@
 
 /* ---- 여기부터 SonogonOS E ---- */
-/* 위쪽 막대와 독: 화면에서 조금 떨어져 떠 있는 둥근 판. 투명한 테두리만큼 떨어져 보임 */
-.xfce4-panel.background { background: none; border: none; box-shadow: none; }          /* 따로 도는 부품들의 창 */
-#XfcePanelWindow { background-color: rgba(255,255,255,0.94); background-clip: padding-box; border: 5px solid transparent; border-radius: 20px; color: #1f2b28; font-weight: 600; box-shadow: none; }
-.xfce4-panel button { background: none; border: none; box-shadow: none; border-radius: 10px; padding: 0 5px; min-height: 0; min-width: 0; color: inherit; text-shadow: none; }
+/* 위쪽 막대: 끝까지 납작하게. 아래 독: 테두리를 투명하게 두어 화면에서 떠 보이게 */
+.xfce4-panel.background { background: none; border: none; box-shadow: none; color: #16211f; font-weight: 500; }
+#docklike-21 > * { background-color: rgba(255,255,255,0.90); background-clip: padding-box; border: 0 solid transparent; border-bottom-width: 11px; padding-bottom: 3px; border-radius: 22px 22px 35px 35px; padding-left: 10px; padding-right: 10px; }
+.xfce4-panel button { background: none; border: none; box-shadow: none; border-radius: 9px; padding: 0 6px; min-height: 0; min-width: 0; color: inherit; text-shadow: none; }
 .xfce4-panel button:hover { background-color: alpha(#12A67C, 0.15); }
-.xfce4-panel button:checked { background-color: alpha(#12A67C, 0.26); }
+.xfce4-panel button:checked { background-color: alpha(#12A67C, 0.24); }
 .xfce4-panel separator { background: none; }
-#whiskermenu-window entry { border-radius: 18px; min-height: 36px; padding: 0 12px; }
+/* 메뉴 */
 #whiskermenu-window { background-color: #ffffff; border: 1px solid #d3dcd8; }
+#whiskermenu-window entry { border-radius: 18px; min-height: 36px; padding: 0 12px; background-color: #F1F5F3; border-color: transparent; }
 #whiskermenu-window treeview, #whiskermenu-window iconview, #whiskermenu-window .view { background-color: transparent; }
 #whiskermenu-window scrolledwindow, #whiskermenu-window frame, #whiskermenu-window frame > border { border: none; background: none; }
 #whiskermenu-window button { border-radius: 10px; border: none; background: none; box-shadow: none; padding: 5px 8px; }
 #whiskermenu-window button:hover { background-color: alpha(#12A67C, 0.12); }
 #whiskermenu-window button:checked { background-color: #12A67C; color: #ffffff; }
 #whiskermenu-window iconview:selected, #whiskermenu-window iconview:hover { background-color: alpha(#12A67C, 0.16); color: inherit; border-radius: 12px; }
+/* 창 안 */
 menu, .menu, .context-menu { border-radius: 10px; padding: 5px 0; }
-.thunar .sidebar, .thunar placessidebar { background-color: #F4F7F6; }
-.thunar .sidebar .view:selected, .thunar .sidebar treeview:selected { background-color: #12A67C; color: #ffffff; }
+menuitem { min-height: 22px; }
+menuitem:hover { background-color: #12A67C; color: #ffffff; }
+button, entry, spinbutton, combobox button { border-radius: 9px; }
+button:not(.flat):not(.titlebutton) { background-image: none; background-color: #ffffff; border-color: #D3DCD8; box-shadow: none; }
+button:not(.flat):not(.titlebutton):hover { background-color: #EAF5F1; }
+button.suggested-action, button:checked:not(.flat) { background-color: #12A67C; color: #ffffff; border-color: #0F9A72; }
+scrollbar, scrollbar trough { background-color: transparent; border-color: transparent; }
+toolbar, .toolbar, menubar { background-color: #F4F7F6; background-image: none; border-color: transparent; box-shadow: none; }
+statusbar, .thunar statusbar { background-color: #F4F7F6; font-size: 9pt; }
+headerbar { background-image: none; background-color: #F4F7F6; box-shadow: none; border-color: #E0E8E5; min-height: 34px; }
+headerbar button.titlebutton { min-width: 14px; min-height: 14px; padding: 0; margin: 0 3px; border-radius: 50%; border: none; background: #C9D2CF; color: transparent; -gtk-icon-shadow: none; box-shadow: none; }
+headerbar button.titlebutton:hover { background: #12A67C; color: #ffffff; }
+headerbar button.titlebutton.close:hover { background: #E8554D; }
+/* 파일 관리자의 왼쪽 목록 */
+.thunar .sidebar, .thunar .sidebar .view, .thunar .sidebar treeview { background-color: #F4F7F6; }
+.thunar .sidebar .view:selected, .thunar .sidebar treeview:selected { background-color: #12A67C; color: #ffffff; border-radius: 8px; }
+.thunar .standard-view .view:selected, .thunar iconview:selected { background-color: alpha(#12A67C, 0.2); color: #16211f; border-radius: 10px; }
+textview text { background-color: #ffffff; }
+textview:backdrop text { background-color: #ffffff; }

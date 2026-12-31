@@ -1,0 +1,92 @@
+#!/usr/bin/python3 -I
+"""SonogonOS S에 저장한 파일을 E로 복사하는 관리자 도구 (pkexec로 실행).  bring-system look | copy
+S의 저장 공간(data.img)을 읽기 전용으로만 열고, 복사는 부른 사람의 권한으로 합니다. 이미 있는 파일은 덮어쓰지 않습니다.
+출력: look은 '개수 크기', copy는 한 줄에 '복사한 크기 전체 크기'.  끝 번호: 0 됨, 2 S가 없음, 3 자리가 모자람, 1 그 밖"""
+import os
+import pwd
+import shutil
+import stat
+import subprocess
+import sys
+
+IMAGE = '/run/sonogon/host/SonogonOS/data.img'
+PLACE = '/run/sonogon-bring'
+FOLDERS = ('바탕화면', '문서', '다운로드', '사진', '음악', '비디오')
+COLOR = os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def files(home):
+    """(원래 경로, 옮길 상대 경로, 크기). 바로 가기와 링크, 특수 파일은 뺌"""
+    for folder in FOLDERS:
+        for at, dirs, names in os.walk(f'{home}/{folder}'):
+            dirs[:] = [d for d in dirs if not os.path.islink(f'{at}/{d}')]
+            for n in names:
+                path = f'{at}/{n}'
+                try:
+                    info = os.lstat(path)
+                except OSError:
+                    continue
+                if stat.S_ISREG(info.st_mode) and not (at == f'{home}/바탕화면' and n.endswith('.desktop')):
+                    yield path, os.path.relpath(path, home), info.st_size
+
+
+def copy(source, target, all_size):
+    done, bad = 0, 0
+    for path, name, size in files(source):
+        to = f'{target}/{name}'
+        try:
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            if os.path.lexists(to) and not (os.path.isfile(to) and os.path.getsize(to) == size):
+                stem, end = os.path.splitext(to)
+                to = f'{stem} (S에서){end}'
+            if not os.path.lexists(to):
+                with open(os.open(path, os.O_RDONLY | COLOR), 'rb') as a, open(to + '.가져오는중', 'wb') as b:
+                    shutil.copyfileobj(a, b, 1 << 20)
+                shutil.copystat(path, to + '.가져오는중')
+                os.rename(to + '.가져오는중', to)
+        except OSError as e:
+            bad += 1
+            print(name, e, file=sys.stderr)
+        done += size
+        print(done, all_size, flush=True)
+    return 1 if bad else 0
+
+
+def main():
+    user = pwd.getpwuid(int(os.environ['PKEXEC_UID']))
+    if user.pw_uid < 1000 or user.pw_uid >= 60000 or sys.argv[1:] not in (['look'], ['copy']):
+        return 1
+    if not os.path.isfile(IMAGE):
+        return 2
+    os.unshare(os.CLONE_NEWNS)                           # 다른 프로그램에는 보이지 않게
+    subprocess.run(['/usr/bin/mount', '--make-rprivate', '/'], check=True)
+    os.makedirs(PLACE, mode=0o700, exist_ok=True)
+    if subprocess.run(['/usr/bin/mount', '-t', 'ext4', '-o', 'loop,ro,noload,nosuid,nodev,noexec', IMAGE, PLACE], stderr=subprocess.DEVNULL).returncode:
+        return 2                                         # 아직 한 번도 켜지 않은 S
+    try:
+        child = os.fork()
+        if not child:
+            code = 1
+            try:
+                os.setgroups([])
+                os.setgid(user.pw_gid)
+                os.setuid(user.pw_uid)
+                os.umask(0o022)
+                home = PLACE + '/upper/home/sonogon'
+                found = [s for _, _, s in files(home)]
+                if sys.argv[1] == 'look':
+                    print(len(found), sum(found), flush=True)
+                    code = 0
+                elif shutil.disk_usage(user.pw_dir).free < sum(found) + (500 << 20):
+                    code = 3
+                else:
+                    code = copy(home, user.pw_dir, sum(found))
+            finally:
+                os._exit(code)
+        return os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+    finally:
+        subprocess.run(['/usr/bin/umount', PLACE])
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=소프트웨어 업데이트
+Name[ko]=소프트웨어 업데이트
+Comment[ko]=SonogonOS E의 새 버전을 찾아 설치하기
+Icon=sonogon-update
+Exec=/usr/lib/sonogon/update
+Terminal=false
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

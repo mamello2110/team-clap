@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=저장 공간 확인
+Exec=/usr/lib/sonogon/not-saved
+NoDisplay=true

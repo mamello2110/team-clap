@@ -1,160 +1,77 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <channel name="xfce4-panel" version="1.0">
-  <property name="configver" type="int" value="2"/>
-  <property name="panels" type="array">
-    <value type="int" value="1"/>
-    <value type="int" value="2"/>
-    <property name="dark-mode" type="bool" value="false"/>
-    <property name="panel-1" type="empty">
-      <property name="position" type="string" value="p=6;x=0;y=0"/>
-      <property name="position-locked" type="bool" value="true"/>
-      <property name="plugin-ids" type="array">
-        <value type="int" value="40"/>
-        <value type="int" value="1"/>
-        <value type="int" value="2"/>
-        <value type="int" value="3"/>
-        <value type="int" value="4"/>
-        <value type="int" value="5"/>
-        <value type="int" value="6"/>
-        <value type="int" value="7"/>
-        <value type="int" value="8"/>
-        <value type="int" value="41"/>
-      </property>
-      <property name="size" type="uint" value="42"/>
-      <property name="background-style" type="uint" value="0"/>
-      <property name="mode" type="uint" value="0"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="enable-struts" type="bool" value="true"/>
-      <property name="icon-size" type="uint" value="18"/>
-      <property name="length" type="double" value="100.0"/>
-      <property name="length-adjust" type="bool" value="false"/>
-    </property>
-    <property name="panel-2" type="empty">
-      <property name="position" type="string" value="p=10;x=0;y=0"/>
-      <property name="position-locked" type="bool" value="true"/>
-      <property name="plugin-ids" type="array">
-        <value type="int" value="42"/>
-        <value type="int" value="11"/>
-        <value type="int" value="12"/>
-        <value type="int" value="13"/>
-        <value type="int" value="14"/>
-        <value type="int" value="15"/>
-        <value type="int" value="16"/>
-        <value type="int" value="17"/>
-        <value type="int" value="30"/>
-        <value type="int" value="31"/>
-        <value type="int" value="43"/>
-      </property>
-      <property name="size" type="uint" value="76"/>
-      <property name="background-style" type="uint" value="0"/>
-      <property name="mode" type="uint" value="0"/>
-      <property name="autohide-behavior" type="uint" value="0"/>
-      <property name="enable-struts" type="bool" value="true"/>
-      <property name="icon-size" type="uint" value="46"/>
-      <property name="length" type="double" value="1.0"/>
-      <property name="length-adjust" type="bool" value="true"/>
-    </property>
-  </property>
-  <property name="plugins" type="empty">
-    <property name="plugin-40" type="string" value="separator">
-      <property name="style" type="uint" value="0"/>
-    </property>
-    <property name="plugin-41" type="string" value="separator">
-      <property name="style" type="uint" value="0"/>
-    </property>
-    <property name="plugin-42" type="string" value="separator">
-      <property name="style" type="uint" value="0"/>
-    </property>
-    <property name="plugin-43" type="string" value="separator">
-      <property name="style" type="uint" value="0"/>
-    </property>
-    <property name="plugin-1" type="string" value="whiskermenu">
-    </property>
-    <property name="plugin-2" type="string" value="separator">
-      <property name="style" type="uint" value="0"/>
-      <property name="expand" type="bool" value="true"/>
-    </property>
-    <property name="plugin-3" type="string" value="clock">
-      <property name="mode" type="uint" value="2"/>
-      <property name="digital-layout" type="uint" value="3"/>
-      <property name="digital-time-format" type="string" value="%-m월 %-d일 %A   %H:%M"/>
-      <property name="digital-time-font" type="string" value="Noto Sans CJK KR Bold 10"/>
-    </property>
-    <property name="plugin-4" type="string" value="separator">
-      <property name="style" type="uint" value="0"/>
-      <property name="expand" type="bool" value="true"/>
-    </property>
-    <property name="plugin-5" type="string" value="systray">
-      <property name="square-icons" type="bool" value="true"/>
-      <property name="size-max" type="uint" value="20"/>
-      <property name="symbolic-icons" type="bool" value="true"/>
-      <property name="icon-size" type="int" value="16"/>
-    </property>
-    <property name="plugin-6" type="string" value="notification-plugin"/>
-    <property name="plugin-7" type="string" value="power-manager-plugin"/>
-    <property name="plugin-8" type="string" value="pulseaudio">
-      <property name="enable-keyboard-shortcuts" type="bool" value="true"/>
-      <property name="mixer-command" type="string" value="pavucontrol"/>
-    </property>
-    <property name="plugin-30" type="string" value="separator">
-      <property name="style" type="uint" value="0"/>
-      <property name="expand" type="bool" value="false"/>
-    </property>
-    <property name="plugin-31" type="string" value="tasklist">
-      <property name="show-labels" type="bool" value="false"/>
-      <property name="show-handle" type="bool" value="false"/>
-      <property name="flat-buttons" type="bool" value="true"/>
-      <property name="grouping" type="uint" value="1"/>
-    </property>
-    <property name="plugin-11" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="xfce4-file-manager.desktop"/>
-      </property>
-      <property name="show-label" type="bool" value="false"/>
-      <property name="show-tooltips" type="bool" value="true"/>
-    </property>
-    <property name="plugin-12" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="google-chrome.desktop"/>
-      </property>
-      <property name="show-label" type="bool" value="false"/>
-      <property name="show-tooltips" type="bool" value="true"/>
-    </property>
-    <property name="plugin-13" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="sonogon-market.desktop"/>
-      </property>
-      <property name="show-label" type="bool" value="false"/>
-      <property name="show-tooltips" type="bool" value="true"/>
-    </property>
-    <property name="plugin-14" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="org.xfce.mousepad.desktop"/>
-      </property>
-      <property name="show-label" type="bool" value="false"/>
-      <property name="show-tooltips" type="bool" value="true"/>
-    </property>
-    <property name="plugin-15" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="org.xfce.ristretto.desktop"/>
-      </property>
-      <property name="show-label" type="bool" value="false"/>
-      <property name="show-tooltips" type="bool" value="true"/>
-    </property>
-    <property name="plugin-16" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="xfce4-terminal-emulator.desktop"/>
-      </property>
-      <property name="show-label" type="bool" value="false"/>
-      <property name="show-tooltips" type="bool" value="true"/>
-    </property>
-    <property name="plugin-17" type="string" value="launcher">
-      <property name="items" type="array">
-        <value type="string" value="xfce-settings-manager.desktop"/>
-      </property>
-      <property name="show-label" type="bool" value="false"/>
-      <property name="show-tooltips" type="bool" value="true"/>
-    </property>
-  </property>
+<property name="configver" type="int" value="2"/>
+<property name="panels" type="array"><value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/>
+<property name="dark-mode" type="bool" value="false"/>
+<property name="panel-1" type="empty"><property name="position" type="string" value="p=6;x=0;y=0"/>
+<property name="position-locked" type="bool" value="true"/>
+<property name="plugin-ids" type="array"><value type="int" value="1"/><value type="int" value="2"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="6"/><value type="int" value="7"/><value type="int" value="8"/></property>
+<property name="size" type="uint" value="30"/>
+<property name="icon-size" type="uint" value="17"/>
+<property name="length" type="double" value="100.0"/>
+<property name="length-adjust" type="bool" value="false"/>
+<property name="background-style" type="uint" value="1"/>
+<property name="background-rgba" type="array"><value type="double" value="1"/><value type="double" value="1"/><value type="double" value="1"/><value type="double" value="0.92"/></property>
+<property name="mode" type="uint" value="0"/>
+<property name="autohide-behavior" type="uint" value="0"/>
+<property name="enable-struts" type="bool" value="true"/>
+</property>
+<property name="panel-2" type="empty"><property name="position" type="string" value="p=10;x=0;y=0"/>
+<property name="position-locked" type="bool" value="true"/>
+<property name="plugin-ids" type="array"><value type="int" value="20"/><value type="int" value="21"/><value type="int" value="22"/></property>
+<property name="size" type="uint" value="78"/>
+<property name="icon-size" type="uint" value="46"/>
+<property name="length" type="double" value="1.0"/>
+<property name="length-adjust" type="bool" value="true"/>
+<property name="background-style" type="uint" value="0"/>
+<property name="mode" type="uint" value="0"/>
+<property name="autohide-behavior" type="uint" value="0"/>
+<property name="enable-struts" type="bool" value="true"/>
+</property>
+<property name="panel-3" type="empty"><property name="position" type="string" value="p=9;x=0;y=0"/>
+<property name="position-locked" type="bool" value="true"/>
+<property name="plugin-ids" type="array"><value type="int" value="30"/></property>
+<property name="size" type="uint" value="30"/>
+<property name="icon-size" type="uint" value="17"/>
+<property name="length" type="double" value="1.0"/>
+<property name="length-adjust" type="bool" value="true"/>
+<property name="background-style" type="uint" value="0"/>
+<property name="mode" type="uint" value="0"/>
+<property name="autohide-behavior" type="uint" value="0"/>
+<property name="enable-struts" type="bool" value="false"/>
+</property>
+</property>
+<property name="plugins" type="empty"><property name="plugin-1" type="string" value="separator"><property name="style" type="uint" value="0"/>
+<property name="expand" type="bool" value="false"/>
+</property>
+<property name="plugin-2" type="string" value="whiskermenu"/>
+<property name="plugin-4" type="string" value="separator"><property name="style" type="uint" value="0"/>
+<property name="expand" type="bool" value="true"/>
+</property>
+<property name="plugin-5" type="string" value="systray"><property name="square-icons" type="bool" value="false"/>
+<property name="size-max" type="uint" value="18"/>
+<property name="symbolic-icons" type="bool" value="true"/>
+<property name="icon-size" type="int" value="17"/>
+</property>
+<property name="plugin-6" type="string" value="pulseaudio"><property name="enable-keyboard-shortcuts" type="bool" value="true"/>
+<property name="mixer-command" type="string" value="pavucontrol"/>
+</property>
+<property name="plugin-7" type="string" value="power-manager-plugin"/>
+<property name="plugin-8" type="string" value="separator"><property name="style" type="uint" value="0"/>
+<property name="expand" type="bool" value="false"/>
+</property>
+<property name="plugin-20" type="string" value="separator"><property name="style" type="uint" value="0"/>
+<property name="expand" type="bool" value="false"/>
+</property>
+<property name="plugin-21" type="string" value="docklike"/>
+<property name="plugin-22" type="string" value="separator"><property name="style" type="uint" value="0"/>
+<property name="expand" type="bool" value="false"/>
+</property>
+<property name="plugin-30" type="string" value="clock"><property name="mode" type="uint" value="2"/>
+<property name="digital-layout" type="uint" value="3"/>
+<property name="digital-time-format" type="string" value="%-m월 %-d일 %A  %H:%M"/>
+<property name="digital-time-font" type="string" value="Noto Sans CJK KR Medium 10"/>
+</property>
+</property>
 </channel>

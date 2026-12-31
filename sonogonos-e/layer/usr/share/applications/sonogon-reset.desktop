@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=컴퓨터 초기화
+Name[ko]=컴퓨터 초기화
+Comment[ko]=파일, 앱, 설정을 모두 지우고 처음 상태로 되돌리기
+Icon=sonogon-reset
+Exec=/usr/lib/sonogon/reset
+Terminal=false
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

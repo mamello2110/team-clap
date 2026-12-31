@@ -1,0 +1,4 @@
+#!/bin/sh
+# 하루에 한 번(sonogon-update.timer) 새 버전이 있는지 보고 알림. 늘 켜져 있는 프로그램을 두지 않음
+v=$(/usr/lib/sonogon/update --new) || exit 0
+[ "$(notify-send -a "소프트웨어 업데이트" -i system-software-update -A go=업데이트하기 -A later=나중에 "업데이트를 찾았어요" "SonogonOS E $v 버전이 나왔습니다.")" = go ] && exec /usr/lib/sonogon/update --go

@@ -4,8 +4,8 @@
   <property name="general" type="empty">
     <property name="theme" type="string" value="SonogonE"/>
     <property name="title_font" type="string" value="Noto Sans CJK KR Bold 10"/>
-    <property name="title_alignment" type="string" value="center"/>
-    <property name="button_layout" type="string" value="O|HMC"/>
+    <property name="title_alignment" type="string" value="left"/>
+    <property name="button_layout" type="string" value="|HMC"/>
     <property name="click_to_focus" type="bool" value="true"/>
     <property name="placement_mode" type="string" value="center"/>
     <property name="use_compositing" type="bool" value="true"/>

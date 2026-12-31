@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=S에서 내 파일 가져오기
+Name[ko]=S에서 내 파일 가져오기
+Comment[ko]=SonogonOS S에 저장한 파일을 복사하기
+Icon=sonogon-files
+Exec=/usr/lib/sonogon/bring
+Terminal=false
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

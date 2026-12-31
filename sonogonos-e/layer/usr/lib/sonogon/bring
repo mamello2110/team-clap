@@ -1,0 +1,71 @@
+#!/usr/bin/python3
+"""'S에서 내 파일 가져오기' 창. 첫 설정(setup)도 look()과 Copy를 씁니다."""
+import subprocess
+import sys
+
+from PyQt6.QtCore import QThread, pyqtSignal
+
+TOOL = ['pkexec', '/usr/lib/sonogon/bring-system']
+
+
+def look():
+    """(개수, 크기) 또는 None"""
+    r = subprocess.run([*TOOL, 'look'], capture_output=True, text=True)
+    return tuple(int(x) for x in r.stdout.split()) if not r.returncode and r.stdout.split() else None
+
+
+def words(size):
+    return f'{size / 1e9:.1f} GB' if size >= 1e9 else f'{max(1, size // 1000000)} MB'
+
+
+class Copy(QThread):
+    moved, done = pyqtSignal(int), pyqtSignal(int)
+
+    def run(self):
+        p = subprocess.Popen([*TOOL, 'copy'], stdout=subprocess.PIPE, text=True)
+        for line in p.stdout:
+            a, b = line.split()
+            self.moved.emit(int(int(a) * 100 / max(1, int(b))))
+        self.done.emit(p.wait())
+
+
+SAY = {0: '모두 가져왔습니다. S에 있는 원래 파일은 그대로입니다.', 2: '이 컴퓨터에서 SonogonOS S를 찾지 못했습니다.', 3: '저장 공간이 모자랍니다.', 1: '가져오지 못한 파일이 있습니다. 다시 해 주세요.'}
+
+
+def main():
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QProgressBar, QPushButton, QVBoxLayout
+    app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon.fromTheme('sonogon-files'))
+    box = QDialog(windowTitle='S에서 내 파일 가져오기')
+    box.setFixedWidth(440)
+    page = QVBoxLayout(box)
+    page.setContentsMargins(24, 22, 24, 22)
+    page.setSpacing(14)
+    found = look()
+    text = QLabel(f'S의 바탕화면, 문서, 다운로드, 사진, 음악, 비디오에서 파일 {found[0]}개({words(found[1])})를 복사합니다.\nS에 있는 원래 파일은 그대로 남습니다.' if found and found[0]
+                  else '가져올 파일이 없습니다.' if found else SAY[2], wordWrap=True)
+    bar, go = QProgressBar(visible=False), QPushButton('가져오기', minimumHeight=38, enabled=bool(found and found[0]))
+    for w in (text, bar, go):
+        page.addWidget(w)
+
+    def end(code):
+        box.work.wait()
+        bar.hide()
+        text.setText(SAY.get(code, SAY[1]))
+        go.setEnabled(code == 1)
+
+    def start():
+        go.setEnabled(False)
+        bar.show()
+        box.work = Copy()
+        box.work.moved.connect(bar.setValue)
+        box.work.done.connect(end)
+        box.work.start()
+    go.clicked.connect(start)
+    box.show()
+    return app.exec()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

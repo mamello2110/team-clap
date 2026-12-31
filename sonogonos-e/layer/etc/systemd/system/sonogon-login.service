@@ -1,0 +1,8 @@
+[Unit]
+Description=암호가 있는지 보고 로그인 화면을 정함
+Before=lightdm.service
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sonogon/login
+[Install]
+WantedBy=graphical.target

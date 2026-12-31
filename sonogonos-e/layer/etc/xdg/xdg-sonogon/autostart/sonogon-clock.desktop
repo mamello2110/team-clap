@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=바탕화면 시계
+Exec=/usr/lib/sonogon/clock
+NoDisplay=true

@@ -1,0 +1,5 @@
+#!/bin/sh
+# 로그인 화면이 켜지기 전에: 암호가 없으면 바로 바탕화면으로, 있으면 암호를 묻게 함
+f=/etc/lightdm/lightdm.conf.d/90-sonogon.conf; mkdir -p "${f%/*}"
+auto=; [ "$(passwd -S sonogon | cut -d' ' -f2)" = NP ] && auto=sonogon
+printf '[Seat:*]\nuser-session=sonogon\nautologin-user=%s\nautologin-user-timeout=0\nautologin-session=sonogon\ngreeter-hide-users=false\nallow-guest=false\n' "$auto" > $f

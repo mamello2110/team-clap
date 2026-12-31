@@ -1,0 +1,11 @@
+[user]
+pinned=/usr/share/applications/thunar.desktop;/usr/local/share/applications/google-chrome.desktop;/usr/share/applications/sonogon-market.desktop;/usr/share/applications/org.xfce.mousepad.desktop;/usr/share/applications/org.xfce.ristretto.desktop;/usr/share/applications/org.xfce.Parole.desktop;/usr/share/applications/xfce-settings-manager.desktop;
+forceIconSize=true
+iconSize=46
+indicatorStyle=2
+inactiveIndicatorStyle=2
+indicatorOrientation=0
+indicatorColorFromTheme=false
+indicatorColor=rgb(18,166,124)
+inactiveColor=rgb(18,166,124)
+showPreviews=false

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=윈도우로 돌아가기
+Name[ko]=윈도우로 돌아가기
+Comment[ko]=다시 시작해서 윈도우 켜기
+Icon=sonogon-back
+Exec=/usr/lib/sonogon/to-windows
+Terminal=false
+Categories=System;

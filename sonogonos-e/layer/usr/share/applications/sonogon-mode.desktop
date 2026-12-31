@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=밝은 화면 / 어두운 화면
+Name[ko]=밝은 화면 / 어두운 화면
+Comment[ko]=화면 색을 반대로 바꾸기
+Icon=sonogon-mode
+Exec=/usr/lib/sonogon/customize
+Terminal=false
+Categories=Settings;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

@@ -1,0 +1,4 @@
+[Unit]
+Description=새 버전 확인
+[Service]
+ExecStart=/usr/lib/sonogon/update-notice

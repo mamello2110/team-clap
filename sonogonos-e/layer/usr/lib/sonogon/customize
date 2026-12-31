@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""밝은 화면 ↔ 어두운 화면.   customize [dark|light]   아무것도 안 적으면 지금과 반대로"""
+import re
+import subprocess
+import sys
+
+
+def conf(channel, *args):
+    return subprocess.run(['xfconf-query', '-c', channel, *args], capture_output=True, text=True).stdout.strip()
+
+
+def is_dark():
+    return conf('xsettings', '-p', '/Net/ThemeName').endswith('-dark')
+
+
+def set_mode(dark):
+    end = '-dark' if dark else ''
+    for name in ('ThemeName', 'IconThemeName'):
+        conf('xsettings', '-p', '/Net/' + name, '-s', 'SonogonE' + end)
+    conf('xfwm4', '-p', '/general/theme', '-s', 'SonogonE' + end + ('-hdpi' if conf('xfwm4', '-p', '/general/theme').endswith('-hdpi') else ''))
+    color = ('0.078', '0.114', '0.106') if dark else ('1', '1', '1')
+    conf('xfce4-panel', '-p', '/panels/panel-1/background-rgba', *[x for c in (*color, '0.92') for x in ('-t', 'double', '-s', c)])
+    for key in conf('xfce4-desktop', '-l').split():
+        if key.endswith('last-image') and re.search(r'/mint-(light|dark)\.png$', conf('xfce4-desktop', '-p', key)):      # 직접 고른 배경은 그대로
+            conf('xfce4-desktop', '-p', key, '-s', f'/usr/share/backgrounds/sonogon/mint-{"dark" if dark else "light"}.png')
+    subprocess.run('pkill -u "$(id -u)" -x conky; setsid -f /usr/lib/sonogon/clock >/dev/null 2>&1', shell=True)
+
+
+if __name__ == '__main__':
+    set_mode(sys.argv[1] == 'dark' if len(sys.argv) > 1 else not is_dark())

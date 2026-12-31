@@ -1,0 +1,3 @@
+#!/bin/sh
+# 바탕화면의 큰 시계. 어두운 화면이면 글자를 밝게
+case $(xfconf-query -c xsettings -p /Net/ThemeName 2>/dev/null) in *-dark) sed 's/0c5943/d9f3e9/' /usr/share/sonogon/clock.conf | exec conky -q -c - ;; *) exec conky -q -c /usr/share/sonogon/clock.conf ;; esac

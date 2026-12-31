@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=첫 설정
+Exec=/usr/lib/sonogon/setup
+NoDisplay=true

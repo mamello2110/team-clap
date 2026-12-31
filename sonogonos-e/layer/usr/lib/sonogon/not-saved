@@ -1,0 +1,4 @@
+#!/bin/sh
+# 저장 공간(data.img)을 쓰지 못하고 켜졌을 때만 알려 줌. 시동 파일이 표시를 남김
+[ -e /run/sonogon/not-saved ] || exit 0
+exec notify-send -u critical -a SonogonOS -i dialog-warning "저장 공간을 열지 못했습니다" "지금 만드는 파일은 컴퓨터를 끄면 사라집니다. 중요한 파일은 USB나 클라우드에 옮겨 두세요. 윈도우에서 SonogonOS-E.exe의 \"고치기 또는 업데이트\"를 눌러 보세요."
