@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the boot logo until the desktop takes over the screen
+After=plymouth-start.service systemd-user-sessions.service
+Before=sddm.service
+
+[Service]
+ExecStart=/usr/lib/sonogon/logo
+# 스크립트가 어떻게 끝나든 로고 프로그램이 화면을 붙잡고 남지 않게 함
+ExecStopPost=-/usr/bin/plymouth quit --retain-splash
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=graphical.target

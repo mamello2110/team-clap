@@ -84,10 +84,12 @@ if [ -e $f ]; then
 fi
 
 # 서비스
-systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sonogon-update-good.service sddm.service 2>/dev/null
+systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sonogon-update-good.service sonogon-logo.service sddm.service 2>/dev/null
 systemctl --root=/ mask apport.service whoopsie.service fwupd-refresh.timer motd-news.timer snapd.service systemd-networkd-wait-online.service 2>/dev/null
 # 프로그램이 멈췄을 때 뜨는 개발자용 창(충돌 관리자)을 끔
 systemctl --root=/ --global mask drkonqi-coredump-launcher.socket drkonqi-coredump-pickup.service drkonqi-sentry-postman.path drkonqi-sentry-postman.timer 2>/dev/null
+# KDE 시작 화면은 쓰지 않는데(ksplashrc) 프로그램은 40초까지 돌면서 잠금 화면이 준비되는 것을 늦춤
+systemctl --root=/ --global mask plasma-ksplash.service 2>/dev/null
 [ -e /usr/lib/systemd/system/graphical.target ] && systemctl --root=/ set-default graphical.target 2>/dev/null
 
 # 부팅을 늦추지만 쓰지 않는 것: 시험용 인증서 만들기, systemd-networkd용 알림 (우리는 NetworkManager를 씀)
