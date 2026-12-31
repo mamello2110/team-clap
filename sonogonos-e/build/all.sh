@@ -21,6 +21,10 @@ P
 gcc -static -Os -Wall -Wextra -s -o "$R/tmp/boot/sonogon-map" "$L/boot/map.c"
 "$L/build/chroot.sh" "$W" bash /tmp/dress.sh
 "$L/build/chroot.sh" "$W" bash /tmp/initrd.sh /tmp/boot /tmp/initrd.img
+X=$(mktemp -d); mkdir -p "$X"/{etc,usr/bin,usr/share/plymouth/themes}      # share.img: S의 initrd.img 위에 덮을 E만의 것 (boot/grub.cfg)
+cp "$R/usr/lib/os-release" "$X/etc/"; cp -r "$R/usr/share/plymouth/themes/sonogon" "$X/usr/share/plymouth/themes/"
+install -m 755 "$R/tmp/boot/sonogon-map" "$X/usr/bin/"; install -m 755 "$R/tmp/boot/init" "$X/init"
+(cd "$X" && find . -mindepth 1 -print0 | LC_ALL=C sort -z | cpio --null -o -H newc --quiet -R 0:0) | xz -9 --check=crc32 > "$O/share.img"; rm -r "$X"
 python3 "$L/build/legal.py" "$W" "$R/tmp/initrd.packages" "$O"
 sed -i '1,/^\xef\xbb\xbf\?SonogonOS /s/^\(\xef\xbb\xbf\)\?SonogonOS 설치/\1SonogonOS E 설치/' "$O/라이선스.txt"
 (cd "$E/.." && git ls-files -co --exclude-standard sonogonos-e | zip -q -X "$O/소스코드.zip" -@)
@@ -29,5 +33,6 @@ cp "$R/tmp/initrd.img" "$O/"
 [ "${3:-}" = layer ] && exit
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT           # 설치 프로그램: S의 것을 복사해 이름과 폴더만 바꿈
 cp -r "$L"/{windows,boot} "$T/"; cp "$E/layer/usr/lib/sonogon/release" "$T/version"; rm -r "$T/boot/menu"; cp -r "$E/boot/." "$T/boot/"
+cp "$O/share.img" "$T/boot/"
 python3 "$E/windows/edition.py" "$T"; [ -e "$E/windows/logo.ico" ] && cp "$E/windows/logo.ico" "$T/windows/"
 "$T/windows/build.sh" "$O/sonogon.squashfs" "$O/initrd.img" "$O/SonogonOS-E.exe"

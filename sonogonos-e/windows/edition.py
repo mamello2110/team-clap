@@ -34,6 +34,62 @@ for a, b, n in (
     ('memory.ullTotalPhys < 3400 * MB', 'memory.ullTotalPhys < 1800 * MB', 1), ('메모리(RAM)가 4GB 이상', '메모리(RAM)가 2GB 이상', 1),
 ):
     t = swap(t, a, b, n)
+# 부팅 구역이 좁으면 S의 커널과 initrd를 같이 씀 (커널이 정말 같은 것일 때만)
+t = swap(t, 'static bool install(void)\n', '''static ULONGLONG boot_need(bool sharing)              // 부팅 구역에 필요한 크기
+{
+    DWORD n = 0;
+    resource(sharing ? L"SHARE" : L"INITRD", &n);
+    ULONGLONG need = n + (sharing ? 1 : 2) * MB;
+    for (unsigned i = 0; i < BOOTS; i++) if (!sharing || wcscmp(boots[i].name, L"vmlinuz")) need += boots[i].size;
+    return need;
+}
+
+static ULONGLONG boot_room(void)                     // 비어 있는 자리 + 다시 넣을 우리 파일의 자리
+{
+    WCHAR path[MAX_PATH];
+    ULONGLONG room = esp.left;
+    for (unsigned i = 0; i < BOOTS; i++) { in_esp(path, boots[i].name); room += size_of(path); }
+    in_esp(path, L"initrd.img");
+    return room + size_of(path);
+}
+
+static bool can_share(void)                          // S의 폴더 이름을 둘로 나눠 적은 것은 아래에서 E로 바뀌지 않게
+{
+    WCHAR path[MAX_PATH];
+    swprintf(path, MAX_PATH, L"%lsEFI\\\\%ls\\\\initrd.img", esp.root, L"Sonogon" L"OS");
+    if (size_of(path) < 5 * MB) return false;
+    swprintf(path, MAX_PATH, L"%lsEFI\\\\%ls\\\\vmlinuz", esp.root, L"Sonogon" L"OS");
+    for (unsigned i = 0; i < BOOTS; i++) if (!wcscmp(boots[i].name, L"vmlinuz")) return intact(path, &boots[i]);
+    return false;
+}
+
+static bool install(void)
+''', 1)
+t = swap(t, '''        in_esp(path, boots[i].name);
+        if (intact(path, &boots[i])) continue;
+''', '''        in_esp(path, boots[i].name);
+        if (sharing && !wcscmp(boots[i].name, L"vmlinuz")) { DeleteFileW(path); continue; }
+        if (intact(path, &boots[i])) continue;
+''', 1)
+t = swap(t, '''    for (unsigned i = 0; i < BOOTS; i++) {
+        in_folder(temp, boots[i].name);
+''', '''    bool sharing = boot_room() < boot_need(false) && can_share();
+    in_esp(path, sharing ? L"initrd.img" : L"share.img");       // 쓰지 않을 쪽을 먼저 지워 자리를 만듦
+    DeleteFileW(path);
+    for (unsigned i = 0; i < BOOTS; i++) {
+        in_folder(temp, boots[i].name);
+''', 1)
+t = swap(t, '''    in_esp(path, L"initrd.img");
+    data = resource(L"INITRD", &size);
+''', '''    in_esp(path, sharing ? L"share.img" : L"initrd.img");
+    data = resource(sharing ? L"SHARE" : L"INITRD", &size);
+''', 1)
+t = swap(t, 'L"initrd.img", L"initrd.img.new", ', 'L"initrd.img", L"initrd.img.new", L"share.img", L"share.img.new", ', 1)
+t, n = re.subn(r'    DWORD initrd;\n    resource\(L"INITRD", &initrd\);\n.*?    if \(esp\.left \+ put < boot\) \{\n.*?\n', lambda _: '''    ULONGLONG room = boot_room();
+    if (room < boot_need(false) && !(can_share() && room >= boot_need(true))) {
+        swprintf(text, 1400, L"윈도우의 부팅 구역(EFI)에 빈자리가 모자랍니다. %llu MB가 필요한데 %llu MB만 남아 있습니다.", boot_need(can_share()) / MB, room / MB);
+''', t, flags=re.S)
+assert n == 1
 menu = sorted(os.listdir(root + '/boot/menu'))              # 고르는 화면의 파일
 t, n = re.subn(r'MENU\[\] = \{.*?\};', lambda _: 'MENU[] = { ' + ', '.join(f'L"{m}"' for m in menu) + ' };', t, flags=re.S)
 assert n == 1
@@ -51,6 +107,7 @@ p = root + '/windows/setup.rc'
 t = open(p, encoding='utf-8').read()
 t = re.sub(r'MENU_\w+ RCDATA .*\n', '', t)
 t = swap(t, 'START RCDATA "../boot/grub-start.cfg"\n', 'START RCDATA "../boot/grub-start.cfg"\n' + ''.join(f'MENU_{m.split(".")[0].upper()} RCDATA "../boot/menu/{m}"\n' for m in menu), 1)
+t = swap(t, 'START RCDATA', 'SHARE RCDATA "../boot/share.img"\nSTART RCDATA', 1)
 t = swap(swap(t, '"SonogonOS 설치"', '"SonogonOS E 설치"', 1), '"SonogonOS.exe"', '"SonogonOS-E.exe"', 1)
 t = swap(t, '"ProductName", "SonogonOS"', '"ProductName", "SonogonOS E"', 1)
 t = t.replace('2.9.6', VERSION).replace('2,9,6,0', (VERSION.replace('.', ',') + ',0,0,0')[:7])

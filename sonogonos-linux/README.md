@@ -49,6 +49,7 @@ build/chroot.sh <작업> bash /tmp/setup.sh         # 프로그램 넣고 빼기
 build/all.sh <작업> <출력 폴더>                   # 꾸미기, 시동 파일, 우리 층, SonogonOS.exe
 ```
 
+SonogonOS E가 S의 커널을 같이 쓸 수 있으므로, 커널을 바꾸면 `../sonogonos-e`도 같이 바꿔야 합니다.
 우분투 이미지가 새 버전으로 바뀌면 `windows/setup.c`의 주소, 위치, 크기, sha256을 함께 고쳐야 합니다. 값이 다르면 설치 프로그램은 설치하지 않고 멈춥니다.
 
 ## 라이선스와 이름
