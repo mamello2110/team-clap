@@ -118,7 +118,7 @@ def notify(version):
 
 def window_class():
     """설정 앱에서도 쓰는 창. PyQt는 알림만 지켜볼 때(--watch) 읽지 않도록 여기서 읽음"""
-    from PyQt6.QtCore import QProcess, QThread, pyqtSignal
+    from PyQt6.QtCore import QProcess, QThread, QTimer, pyqtSignal
     from PyQt6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
     class Look(QThread):
@@ -178,7 +178,16 @@ def window_class():
             self.act = act
             if button:
                 self.button.setFocus()
-            self.adjustSize()
+            self.fit()
+            QTimer.singleShot(0, self.fit)
+
+        def fit(self):
+            """내용에 맞는 높이로. 줄이 바뀌는 글은 adjustSize가 옛 높이로 계산해 글자가 잘렸음"""
+            self.layout().activate()
+            if self.isWindow():
+                self.setFixedHeight(self.layout().totalHeightForWidth(self.width()))
+            else:
+                self.adjustSize()
 
         def check(self):
             self.show_state('업데이트를 찾는 중입니다…')

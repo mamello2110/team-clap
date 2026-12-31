@@ -1,4 +1,4 @@
 {
- "info": "{\n \"number\": 20904,\n \"version\": \"2.9.4\",\n \"date\": \"2026-12-31\",\n \"notes\": [\n  \"와인이 자동으로 설치됩니다 (처음 한 번 약 209MB를 받음). 윈도우용 .exe를 더블클릭해서 열 수 있어요.\",\n  \"우리가 서명한 업데이트만 설치합니다. 가짜 업데이트를 막아요.\",\n  \"방화벽과 앱 격리 보호를 켰습니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-2.9.4.squashfs\",\n \"size\": 46448640,\n \"sha256\": \"7cedebc6d0bfff621f3cf429d470a798053e1997e294fdb4f3d1ad6a1889af43\"\n}",
- "signature": "UVp1wEAjs9DKtK9NhYj9tNuZAX0NUftjY6Rgy+KIwnYHzzEUfCgF6z5ZuJF+kobK/Fpt2PWLzt88bzzJLonqDg=="
+ "info": "{\n \"number\": 20905,\n \"version\": \"2.9.5\",\n \"date\": \"2026-12-31\",\n \"notes\": [\n  \"소프트웨어 업데이트 창의 글자가 잘리던 문제를 고쳤습니다.\",\n  \"와인이 자동으로 설치되고, 윈도우용 .exe를 더블클릭해서 열 수 있어요 (처음 한 번 약 209MB를 받음).\",\n  \"우리가 서명한 업데이트만 설치하고, 방화벽을 켰습니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-2.9.5.squashfs\",\n \"size\": 46444544,\n \"sha256\": \"2ccb4d066d9aa8c778ec4611bc357af08c88554e908262fed364044114c487af\"\n}",
+ "signature": "dlgRDhEKvc2TlZKK3jE4O6jYs6OndY0+it3rJEZ+Ch+9k3G+kLgDCoAueFNZ6gYPI3OB6gAwQ1ibxGzMSZVuBg=="
 }
