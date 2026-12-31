@@ -1,0 +1,16 @@
+#!/bin/sh
+# 잠금 화면과 바탕화면이 쓰는 파일을 부팅 로고가 나오는 동안 미리 메모리에 올림.
+#   preload          지난번에 적어 둔 목록을 읽음 (sonogon-preload.service)
+#   preload record   지금 쓰고 있는 파일을 다음을 위해 적어 둠 (logo가 바탕화면이 켜진 뒤 부름)
+list=/var/lib/sonogon/preload.list
+if [ "$1" = record ]; then
+    mkdir -p "${list%/*}"
+    for name in kwin_wayland kscreenlocker_g plasmashell kded6 ksmserver fcitx5 Xwayland; do
+        for pid in $(pgrep -u 1000 "^$name"); do awk '$6 ~ "^/(usr|etc|var)/" && !/\(deleted\)/ { $1=$2=$3=$4=$5=""; sub(/^ +/, ""); print }' /proc/$pid/maps; done
+    done 2>/dev/null | sort -u | while read -r f; do find "$f" -maxdepth 0 -type f -size -40M; done > $list.new 2>/dev/null
+    find /usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen -type f >> $list.new
+    [ "$(wc -l < $list.new)" -gt 100 ] && mv $list.new $list || rm -f $list.new
+elif [ -f $list ]; then
+    xargs -d '\n' -n 25 -P 2 cat < $list > /dev/null 2>&1
+fi
+[ "$1" = record ] || : > /run/sonogon-preloaded

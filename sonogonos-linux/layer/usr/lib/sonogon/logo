@@ -6,11 +6,13 @@ done=/run/sonogon-logo-released
 wait_for() { n=0; while [ $n -lt $1 ] && ! eval "$2"; do sleep 0.2; n=$((n + 1)); done; [ $n -lt $1 ]; }
 if plymouth --ping 2>/dev/null; then
     if wait_for 600 '[ -e /run/user/1000/sonogon-ready ]'; then
+        wait_for 20 '[ -e /run/sonogon-preloaded ]'      # 미리 읽기(preload)가 남았으면 로고가 있는 동안 마저. 길어도 4초
         timeout 5 plymouth deactivate
         : > $done
         wait_for 600 'pgrep -u 1000 -x plasmashell >/dev/null'
         sleep 20                                         # 더 일찍 끝내면 KWin이 처음 그릴 때까지 화면이 까매짐. 늦게 끝내는 것은 보이지 않음
         timeout 5 plymouth quit --retain-splash
+        /usr/lib/sonogon/preload record
     else
         timeout 5 plymouth quit                          # 로그인이 안 되면 글자 화면이 보이게
     fi

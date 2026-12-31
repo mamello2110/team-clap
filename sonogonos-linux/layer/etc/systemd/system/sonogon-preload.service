@@ -1,0 +1,17 @@
+[Unit]
+Description=Read the desktop's files into memory while the boot logo is shown
+DefaultDependencies=no
+After=local-fs.target
+Before=sddm.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+# 그래픽 장치가 바뀌는 동안 읽으면 그 일이 늦어져 로고가 한동안 사라짐
+ExecStartPre=-/usr/bin/udevadm settle --timeout=30
+ExecStart=/usr/lib/sonogon/preload
+CPUWeight=20
+IOWeight=20
+Nice=15
+
+[Install]
+WantedBy=graphical.target

@@ -33,14 +33,14 @@ MENU_PICK_S RCDATA "../boot/menu/pick_s.png"
 MENU_PICK_SE RCDATA "../boot/menu/pick_se.png"
 #endif
 1 VERSIONINFO
-FILEVERSION 2,7,0,0
-PRODUCTVERSION 2,7,0,0
+FILEVERSION 2,8,0,0
+PRODUCTVERSION 2,8,0,0
 {
   BLOCK "StringFileInfo" { BLOCK "041204B0" {
     VALUE "FileDescription", "SonogonOS 설치"
     VALUE "ProductName", "SonogonOS"
-    VALUE "FileVersion", "2.7"
-    VALUE "ProductVersion", "2.7"
+    VALUE "FileVersion", "2.8"
+    VALUE "ProductVersion", "2.8"
     VALUE "OriginalFilename", "SonogonOS.exe"
   } }
   BLOCK "VarFileInfo" { VALUE "Translation", 0x0412, 1200 }

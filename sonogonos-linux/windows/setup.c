@@ -807,7 +807,7 @@ static void add_shortcuts(void)
     if (!RegCreateKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SonogonOS", 0, NULL, 0, KEY_WRITE, NULL, &key, NULL)) {
         swprintf(text, MAX_PATH + 32, L"\"%ls\" /remove", exe);
         RegSetValueExW(key, L"DisplayName", 0, REG_SZ, (BYTE *)L"SonogonOS", 20);
-        RegSetValueExW(key, L"DisplayVersion", 0, REG_SZ, (BYTE *)L"2.7", 8);
+        RegSetValueExW(key, L"DisplayVersion", 0, REG_SZ, (BYTE *)L"2.8", 8);
         RegSetValueExW(key, L"DisplayIcon", 0, REG_SZ, (BYTE *)exe, (DWORD)(wcslen(exe) + 1) * 2);
         RegSetValueExW(key, L"UninstallString", 0, REG_SZ, (BYTE *)text, (DWORD)(wcslen(text) + 1) * 2);
         DWORD one = 1, kb = (DWORD)((data_size + base.size + 200 * MB) / 1024);
