@@ -72,7 +72,7 @@ Item {
     }
     KeyboardIndicator.KeyState { id: caps; key: Qt.Key_CapsLock }
 
-    Timer { id: leave; interval: ui.ms(420) + 10; onTriggered: Qt.quit() }          // 애니메이션이 어떻게 되든 이 시간 뒤에는 반드시 열림
+    Timer { id: leave; interval: ui.ms(240) + 10; onTriggered: Qt.quit() }          // 애니메이션이 어떻게 되든 이 시간 뒤에는 반드시 열림
     Timer { id: again; interval: 1500; onTriggered: { authenticator.startAuthenticating(); box.forceActiveFocus(); } }
     Timer { interval: 1000; running: true; repeat: true; onTriggered: ui.now = new Date() }
     Timer { interval: 30000; running: ui.open && !ui.waiting; repeat: true; onTriggered: if (!box.text.length) ui.hide() }
@@ -93,13 +93,13 @@ Item {
         blurMax: 64
         blur: 1
         autoPaddingEnabled: false
-        Behavior on opacity { NumberAnimation { duration: ui.ms(380); easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: ui.ms(240); easing.type: Easing.OutCubic } }
     }
     Rectangle {
         anchors.fill: parent
         color: "#000"
         opacity: ui.card ? Math.max(ui.dim, ui.software ? 0.75 : 0.35) : ui.dim
-        Behavior on opacity { NumberAnimation { duration: ui.ms(380) } }
+        Behavior on opacity { NumberAnimation { duration: ui.ms(240) } }
     }
 
     // ---------------------------------------------------------------- 누르거나 글자를 치면 암호 칸이 나옴
@@ -131,10 +131,8 @@ Item {
         onLoaded: {
             item.text = Qt.binding(() => chosen.item?.face ?? "");
             item.unit = Qt.binding(() => ui.unit);
-            item.ready = Qt.binding(() => ui.ready);
             item.resting = Qt.binding(() => ui.resting);
-            item.gone = Qt.binding(() => ui.open || ui.leaving);
-            item.still = ui.ms(1) === 0;
+            item.still = Qt.binding(() => ui.ms(1) === 0);
         }
     }
     Text {
@@ -163,14 +161,18 @@ Item {
         width: 320
         x: (ui.width - width) / 2 + shift
         y: (ui.height - height) / 2 + (ui.open ? 0 : 40 * ui.unit)
-        Behavior on y { NumberAnimation { duration: ui.ms(420); easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: ui.ms(340); easing.type: Easing.OutCubic } }
         spacing: 12
         enabled: ui.card
-        visible: opacity > 0
-        opacity: ui.card ? 1 : 0
+        visible: ui.card || opacity > 0
+        opacity: 0
+        states: State { name: "on"; when: ui.card; PropertyChanges { sign.opacity: 1 } }
+        transitions: [                                          // 시계와 위젯이 사라진 다음에 나오고, 닫힐 때는 곧바로 사라짐
+            Transition { to: "on"; SequentialAnimation { PauseAnimation { duration: ui.ms(60) } NumberAnimation { target: sign; property: "opacity"; duration: ui.ms(170) } } },
+            Transition { from: "on"; NumberAnimation { target: sign; property: "opacity"; duration: ui.ms(ui.leaving ? 200 : 80) } }
+        ]
         scale: ui.leaving ? 1.12 : ui.open ? 1 : 0.86           // 나올 때는 살짝 튀듯 커지고, 열리면 앞으로 다가오며 사라짐
-        Behavior on opacity { NumberAnimation { duration: ui.ms(260) } }
-        Behavior on scale { NumberAnimation { duration: ui.ms(ui.leaving ? 380 : 460); easing.type: ui.leaving ? Easing.OutCubic : Easing.OutBack; easing.overshoot: 1.4 } }
+        Behavior on scale { NumberAnimation { duration: ui.ms(ui.leaving ? 230 : 360); easing.type: ui.leaving ? Easing.OutCubic : Easing.OutBack; easing.overshoot: 1.4 } }
 
         SequentialAnimation {
             id: shake

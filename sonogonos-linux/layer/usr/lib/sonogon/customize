@@ -98,8 +98,11 @@ def set_wallpaper(plugin, key, value):
     }}''')
     try:                                                 # 잠금 화면을 '바탕화면과 같게'로 해 두었으면 함께 바꿈
         lock = lock_look()
-        if lock.load()['follow']:
+        options = lock.load()
+        if options['follow']:
             lock.set_background(plugin, value)
+            lock.match(options, lock.glare(plugin, value))
+            lock.save(options)
     except Exception as e:
         print('꾸미기: 잠금 화면 배경을 함께 바꾸지 못함:', e, file=sys.stderr)
 

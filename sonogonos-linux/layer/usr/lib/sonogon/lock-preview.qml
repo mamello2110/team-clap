@@ -7,6 +7,7 @@ Rectangle {
     property string face: ""
     property string picture: ""
     property color plain: "#111111"
+    signal placed(string what, real across, real down)
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     color: "#111"
     clip: true
@@ -29,7 +30,7 @@ Rectangle {
             id: stage
             anchors.fill: parent
             source: "file:///usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/SonogonFace.qml"
-            onLoaded: { item.still = true; item.text = Qt.binding(() => preview.face); }
+            onLoaded: { item.still = true; item.editing = true; item.placed.connect(preview.placed); item.text = Qt.binding(() => preview.face); }
         }
     }
 }
