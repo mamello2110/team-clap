@@ -1,6 +1,7 @@
 #!/bin/bash
 # setup.sh 다음에(chroot 안) 실행: layer/의 파일을 이미 복사한 상태에서 SonogonOS로 꾸밉니다. 여러 번 실행해도 됩니다.
 set -eu -o pipefail
+[ -e /usr/lib/sonogon/release ] || { echo 'chroot 안에서만 실행하세요 (build/all.sh)' >&2; exit 1; }
 export LC_ALL=C.UTF-8
 
 # 부팅 화면
@@ -73,6 +74,24 @@ lock=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScr
 if ! dpkg-divert --list $lock | grep -q .; then
     cp $lock /tmp/lock.qml; dpkg-divert --quiet --local --no-rename --divert $lock.kde --add $lock; mv /tmp/lock.qml $lock
 fi
+
+# 사용자 전환: 로그인 프로그램(sddm)의 버그 두 가지를 고침. 고쳐진 판이면 그대로 둠 (패키지가 업데이트되면 원본으로 돌아가므로 dpkg-divert는 하지 않음)
+python3 /tmp/sddm-fix.py /usr/bin/sddm
+mkdir -p /usr/share/sddm/themes/breeze
+printf '[General]\ntype=image\nbackground=/usr/share/wallpapers/SonogonAurora/contents/images/3840x2160.jpg\n' > /usr/share/sddm/themes/breeze/theme.conf.user
+
+# 작업 표시줄에서 나오는 창: 언제나 표시줄과 살짝 떨어지고 네 모서리가 모두 둥글게
+f=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/applet/CompactApplet.qml
+if ! dpkg-divert --list $f | grep -q .; then cp $f $f.new; dpkg-divert --quiet --local --rename --divert $f.kde --add $f; mv $f.new $f; fi
+python3 - $f.kde $f <<'EOF'
+import re, sys
+t = open(sys.argv[1]).read()
+t, a = re.subn(r'\n( +)margin: \(Plasmoid\.containmentDisplayHints[^\n]*', r'\n\1// 소노곤 메뉴는 5mm (화면 크기를 잘못 알려 주는 모니터가 있어 범위를 둠)'
+               r'\n\1margin: Plasmoid.pluginName === "org.sonogon.menu" ? Math.max(14, Math.min(34, Math.round(5 * root.Screen.pixelDensity))) : Kirigami.Units.largeSpacing', t)
+t, b = re.subn(r'removeBorderStrategy: Plasmoid\.location[^\n]*\n[^\n]*\n[^\n]*', 'removeBorderStrategy: PlasmaCore.AppletPopup.Never', t)
+assert a == b == 1, 'CompactApplet.qml이 바뀜'
+open(sys.argv[2], 'w').write(t)
+EOF
 
 # 업데이트 알림은 우리 것(소프트웨어 업데이트)만. 우분투의 보안 업데이트는 unattended-upgrades가 뒤에서 조용히 함
 f=/etc/xdg/autostart/org.kde.discover.notifier.desktop

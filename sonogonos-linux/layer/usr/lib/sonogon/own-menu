@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+"""예전 버전에서 쓰던 KDE의 메뉴와 창 모양을 소노곤 것으로 바꿈. 자리, 단축키, 즐겨찾기는 그대로. 사람마다 한 번만.
+바탕화면(plasmashell)이 켜지기 전에 실행됨. 켜진 뒤에 바꾸면 Plasma가 지운 메뉴를 기다리느라 작업 표시줄을 보여 주지 않음."""
+import os
+import re
+
+HOME = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
+DONE = HOME + '/sonogon/own-menu'
+
+
+def change(name, work):
+    path = os.path.join(HOME, name)
+    try:
+        with open(path, encoding='utf-8') as f:
+            old = f.read()
+    except FileNotFoundError:
+        return
+    new = work(old)
+    if new != old:
+        with open(path + '.new', 'w', encoding='utf-8') as f:
+            f.write(new)
+        os.chmod(path + '.new', os.stat(path).st_mode & 0o777)
+        os.replace(path + '.new', path)
+
+
+def menus(text):
+    out = []
+    for part in re.split(r'(?m)^(?=\[)', text):                          # [머리]부터 다음 [머리] 앞까지
+        out.append(part)
+        head = re.match(r'(\[Containments\]\[\d+\]\[Applets\]\[(\d+)\])\n', part)
+        if head and re.search(r'(?m)^plugin=org\.kde\.plasma\.kickoff$', part):
+            out[-1] = re.sub(r'(?m)^plugin=org\.kde\.plasma\.kickoff$', 'plugin=org.sonogon.menu', part)
+            general = head[1] + '[Configuration][General]\n'
+            key = f'favoritesClient=org.kde.plasma.kickoff.favorites.instance-{head[2]}\n'
+            if general in text:
+                moved.append((general, key))
+            else:
+                out.append(general + key + '\n')
+    text = ''.join(out)
+    for general, key in moved:
+        text = text.replace(general, general + key, 1)
+    return text
+
+
+moved = []
+if not os.path.exists(DONE):
+    change('plasma-org.kde.plasma.desktop-appletsrc', menus)
+    change('kdedefaults/plasmarc', lambda t: t.replace('[Theme]\nname=default\n', '[Theme]\nname=sonogon\n'))
+    os.makedirs(os.path.dirname(DONE), exist_ok=True)
+    open(DONE, 'w').close()

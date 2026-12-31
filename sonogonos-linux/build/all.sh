@@ -7,7 +7,7 @@ L=$(realpath "$(dirname "$0")/.."); W=$(realpath "$1"); mkdir -p "$2"; O=$(realp
 mkdir -p "$W/root/tmp/boot"
 cp -r --no-preserve=ownership "$L/layer/." "$W/root/"
 "$L/kcm/build.sh" "$W" "$O/kcm.so"; install -m 644 "$O/kcm.so" "$W/root/usr/lib/sonogon/kcm.so"
-cp "$L"/build/{dress,initrd}.sh "$W/root/tmp/"; cp "$L/boot/init" "$W/root/tmp/boot/"; cp "$L/layer/etc/xdg/kcm-about-distrorc" "$W/root/tmp/"
+cp "$L"/build/{dress,initrd}.sh "$W/root/tmp/"; cp "$L/build/sddm-fix.py" "$W/root/tmp/"; cp "$L/boot/init" "$W/root/tmp/boot/"; cp "$L/layer/etc/xdg/kcm-about-distrorc" "$W/root/tmp/"
 gcc -static -Os -Wall -Wextra -s -o "$W/root/tmp/boot/sonogon-map" "$L/boot/map.c"
 "$L/build/chroot.sh" "$W" bash /tmp/dress.sh
 "$L/build/chroot.sh" "$W" bash /tmp/initrd.sh /tmp/boot /tmp/initrd.img

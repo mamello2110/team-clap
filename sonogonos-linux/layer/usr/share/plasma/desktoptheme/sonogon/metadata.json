@@ -1,0 +1,11 @@
+{
+ "KPackageStructure": "Plasma/Theme",
+ "KPlugin": {
+  "Id": "sonogon",
+  "Name": "SonogonOS",
+  "Name[ko]": "SonogonOS",
+  "License": "GPL",
+  "Version": "1"
+ },
+ "X-Plasma-API": "5.0"
+}

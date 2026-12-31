@@ -1,27 +1,27 @@
-// 작업 표시줄: 바탕 시스템의 기본 구성에, 밝고 둥글고 바닥에서 살짝 뜬 얇은 모양.
-// 메뉴 버튼 그림은 우리 마크(로고 + 네모 S).
-loadTemplate('org.kubuntu.desktop.defaultPanel');
+// 작업 표시줄: 밝고 둥글고 바닥에서 살짝 뜬 얇은 모양. (Kubuntu의 기본 구성과 같은 차례)
+const panel = new Panel;
+panel.location = 'bottom';
+panel.hiding = 'normal';
+panel.floating = true;
+panel.height = 36;
+panel.opacity = 'opaque';
 
-for (const panel of panels()) {
-    panel.floating = true;
-    panel.height = 36;
-    panel.opacity = 'opaque';
-    for (const widget of panel.widgets()) {
-        if (widget.type === 'org.kde.plasma.kickoff') {
-            widget.currentConfigGroup = ['General'];
-            widget.writeConfig('icon', '/usr/share/sonogon/start.svg');
-        }
-        if (widget.type === 'org.kde.plasma.icontasks') {      // 맨 앞에 소노곤 AI
-            widget.currentConfigGroup = ['General'];
-            const now = String(widget.readConfig('launchers', '')).split(',').filter(x => x).map(x => /manage-software|discover/.test(x) ? 'applications:sonogon-market.desktop' : x);
-            widget.writeConfig('launchers', ['applications:sonogon-ai.desktop', ...now.map(x => /systemsettings/.test(x) ? 'applications:sonogon-settings.desktop' : x)]);
-        }
-        if (widget.type === 'org.kde.plasma.digitalclock') {
-            widget.currentConfigGroup = ['Appearance'];
-            widget.writeConfig('dateDisplayFormat', 2);        // 시각 아래에 날짜
-        }
+function add(type, groups) {
+    const widget = panel.addWidget(type);
+    for (const group in groups ?? {}) {
+        widget.currentConfigGroup = [group];
+        for (const key in groups[group]) widget.writeConfig(key, groups[group][key]);
     }
 }
+add('org.sonogon.menu', { Shortcuts: { global: 'Alt+F1' } });
+add('org.kde.plasma.pager', { General: { wrapPage: 'true' } });
+add('org.kde.plasma.icontasks', { General: { launchers: ['applications:sonogon-ai.desktop', 'applications:sonogon-settings.desktop', 'applications:sonogon-market.desktop',
+    'applications:org.kde.dolphin.desktop', 'applications:org.kde.konsole.desktop', 'preferred://browser'] } });
+add('org.kde.plasma.marginsseparator');
+add('org.kde.plasma.kimpanel');
+add('org.kde.plasma.systemtray');
+add('org.kde.plasma.digitalclock', { Appearance: { showDate: 'true', showSeconds: 'false', dateDisplayFormat: 2 } });      // 시각 아래에 날짜
+add('org.kde.plasma.showdesktop');
 
 for (const d of desktopsForActivity(currentActivity())) {
     d.wallpaperPlugin = 'org.kde.image';

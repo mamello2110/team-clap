@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- 즐겨찾기가 저장된 이름. 예전 메뉴(kickoff)에서 옮겨 온 사람은 예전 이름을 그대로 씀 -->
+    <entry name="favoritesClient" type="String"><default></default></entry>
+    <entry name="favoritesReady" type="Bool"><default>false</default></entry>
+  </group>
+</kcfg>

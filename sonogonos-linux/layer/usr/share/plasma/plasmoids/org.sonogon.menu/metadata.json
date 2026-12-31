@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "Application Launchers",
+        "Description": "SonogonOS application menu",
+        "Description[ko]": "앱을 찾아서 열고 컴퓨터를 끄는 메뉴",
+        "Icon": "sonogon",
+        "Id": "org.sonogon.menu",
+        "License": "GPL-2.0+",
+        "Name": "SonogonOS Menu",
+        "Name[ko]": "소노곤 메뉴"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}
