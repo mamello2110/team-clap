@@ -33,7 +33,6 @@ ICONS = {      # 이름: (바탕색, 그림, 이 그림을 쓸 다른 이름들)
     'photo': ('#F2A33A', '<rect x="6" y="8" width="16" height="12.500" rx="2.500" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 19l4.500-5 3 3 2-2 3 4z" fill="#fff"/>', 'org.xfce.ristretto ristretto multimedia-photo-viewer'),
     'note': ('#8C6BE8', '<rect x="8" y="6" width="12" height="16" rx="2" fill="#fff"/><path d="M10.500 11h7M10.500 14h7M10.500 17h4" stroke="#8C6BE8" stroke-width="1.500"/>', 'org.xfce.mousepad mousepad accessories-text-editor'),
     'terminal': ('#22302C', line('M8 10l4 4-4 4M14.500 18.500H20', 2.2), 'org.xfce.terminal org.xfce.terminalemulator utilities-terminal xfce4-terminal'),
-    'ai': (MINT, '<path d="M14 6l1.900 6.100L22 14l-6.100 1.900L14 22l-1.900-6.100L6 14l6.100-1.900z" fill="#fff"/>', 'sonogon-ai'),
     'shot': ('#1FA7B8', line('M8 11V8h3M17 8h3v3M20 17v3h-3M11 20H8v-3') + '<circle cx="14" cy="14" r="2.800" fill="#fff"/>', 'org.xfce.screenshooter applets-screenshooter'),
 }
 WAVES = '<path d="M6 27A21 21 0 0 1 27 6v14a7 7 0 0 1-7 7z" fill="#fff" opacity=".28"/><path d="M12.500 27A14.500 14.500 0 0 1 27 12.500V20a7 7 0 0 1-7 7z" fill="#fff" opacity=".5"/><path d="M19 27a8 8 0 0 1 8-8v1a7 7 0 0 1-7 7z" fill="#fff"/>'
