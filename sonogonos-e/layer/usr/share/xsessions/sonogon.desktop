@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=SonogonOS E
+Exec=/usr/lib/sonogon/session
+Icon=sonogon
+Type=Application
+DesktopNames=XFCE

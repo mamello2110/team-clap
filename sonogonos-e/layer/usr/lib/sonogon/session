@@ -1,0 +1,6 @@
+#!/bin/sh
+# SonogonOS E의 화면을 시작함. 기본 설정은 /etc/xdg/xdg-sonogon에서 읽음 (사용자가 바꾼 것은 ~/.config에)
+export XDG_CONFIG_DIRS=/etc/xdg/xdg-sonogon:/etc/xdg XDG_DATA_DIRS=/usr/share/xfce4:/usr/local/share:/usr/share:/var/lib/flatpak/exports/share
+export XDG_CURRENT_DESKTOP=XFCE DESKTOP_SESSION=sonogon
+export GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
+exec startxfce4

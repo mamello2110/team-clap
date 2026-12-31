@@ -1,0 +1,20 @@
+
+/* ---- 여기부터 SonogonOS E ---- */
+/* 위쪽 막대와 독: 화면에서 조금 떨어져 떠 있는 둥근 판. 투명한 테두리만큼 떨어져 보임 */
+.xfce4-panel.background { background: none; border: none; box-shadow: none; }          /* 따로 도는 부품들의 창 */
+#XfcePanelWindow { background-color: rgba(255,255,255,0.94); background-clip: padding-box; border: 5px solid transparent; border-radius: 20px; color: #1f2b28; font-weight: 600; box-shadow: none; }
+.xfce4-panel button { background: none; border: none; box-shadow: none; border-radius: 10px; padding: 0 5px; min-height: 0; min-width: 0; color: inherit; text-shadow: none; }
+.xfce4-panel button:hover { background-color: alpha(#12A67C, 0.15); }
+.xfce4-panel button:checked { background-color: alpha(#12A67C, 0.26); }
+.xfce4-panel separator { background: none; }
+#whiskermenu-window entry { border-radius: 18px; min-height: 36px; padding: 0 12px; }
+#whiskermenu-window { background-color: #ffffff; border: 1px solid #d3dcd8; }
+#whiskermenu-window treeview, #whiskermenu-window iconview, #whiskermenu-window .view { background-color: transparent; }
+#whiskermenu-window scrolledwindow, #whiskermenu-window frame, #whiskermenu-window frame > border { border: none; background: none; }
+#whiskermenu-window button { border-radius: 10px; border: none; background: none; box-shadow: none; padding: 5px 8px; }
+#whiskermenu-window button:hover { background-color: alpha(#12A67C, 0.12); }
+#whiskermenu-window button:checked { background-color: #12A67C; color: #ffffff; }
+#whiskermenu-window iconview:selected, #whiskermenu-window iconview:hover { background-color: alpha(#12A67C, 0.16); color: inherit; border-radius: 12px; }
+menu, .menu, .context-menu { border-radius: 10px; padding: 5px 0; }
+.thunar .sidebar, .thunar placessidebar { background-color: #F4F7F6; }
+.thunar .sidebar .view:selected, .thunar .sidebar treeview:selected { background-color: #12A67C; color: #ffffff; }
