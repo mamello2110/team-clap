@@ -12,6 +12,8 @@ update-alternatives --set default.plymouth /usr/share/plymouth/themes/sonogon/so
 # 이름: 다른 회사의 상표를 쓰지 않음. 원래 파일은 옆으로 옮겨서 업데이트가 와도 우리 이름이 남게 함
 divert() { dpkg-divert --list "$1" | grep -q . || dpkg-divert --quiet --local --rename --divert "$1.original" --add "$1"; }
 for f in /usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net /etc/legal; do divert $f; done
+# 크롬: 독이나 다른 앱이 어떤 길로 열어도 우리 실행 파일을 거치게 함 (안 거치면 영어로 된 암호 보관함 창이 뜸). 나중에 설치되거나 업데이트되어도 그대로
+divert /usr/bin/google-chrome-stable; ln -sf /usr/lib/sonogon/chrome /usr/bin/google-chrome-stable
 read -r _ V < /usr/lib/sonogon/release
 printf 'PRETTY_NAME="SonogonOS E %s"\nNAME="SonogonOS E"\nVERSION_ID="%s"\nVERSION="%s"\nVERSION_CODENAME=resolute\nID=sonogonos\nID_LIKE="ubuntu debian"\nUBUNTU_CODENAME=resolute\nLOGO=sonogon\n' "$V" "$V" "$V" > /usr/lib/os-release
 printf 'DISTRIB_ID=SonogonOS\nDISTRIB_RELEASE=%s\nDISTRIB_CODENAME=resolute\nDISTRIB_DESCRIPTION="SonogonOS E %s"\n' "$V" "$V" > /etc/lsb-release
