@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=System Settings
-Name[ko]=고급 설정
+Name=Settings
+Name[ko]=설정
 Icon=preferences-system
 Exec=systemsettings %U
 NoDisplay=true

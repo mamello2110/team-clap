@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """설정: 자주 쓰는 설정을 한곳에 모은 SonogonOS의 설정 앱.
 값은 KDE와 시스템의 정식 도구(kscreen-doctor, nmcli, bluetoothctl, pactl, powerdevil)로만 바꾸므로 KDE의 설정과 어긋나지 않습니다.
-여기에 없는 것은 '고급 설정'(KDE 시스템 설정)에서 바꿉니다.   settings [connect|display|sound|look|lock|update|system]"""
+더 자세한 설정(MORE)은 KDE의 설정 화면(KCM)을 kcm/kcm.cpp로 불러 이 창 안에 보여 줍니다.   settings [화면 이름 | kcm_이름]"""
+import ctypes
 import importlib.machinery
 import importlib.util
 import json
@@ -11,7 +12,8 @@ import subprocess
 import sys
 import time
 
-from PyQt6.QtCore import QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt6 import sip
+from PyQt6.QtCore import QCoreApplication, QSize, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
                              QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSlider, QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
@@ -28,6 +30,43 @@ QListWidget#side::item:selected { background: #E85022; color: white; }
 QListWidget#names { background: transparent; border: 0; outline: 0; }
 QListWidget#names::item { min-height: 40px; border-radius: 8px; }
 '''
+
+
+# 이 창 안에서 여는 KDE의 설정 화면: 어느 화면(page)에 어떤 순서로 보일지. (이름, 찾을 때 쓰는 다른 말)
+MORE = {
+    'connect': [('kcm_networkmanagement', '네트워크 자세히', '아이피 주소 DNS VPN 와이파이 암호 이더넷 IP'), ('kcm_bluetooth', '블루투스 자세히', '파일 보내기'), ('kcm_cellular_network', '모바일 네트워크', '유심 LTE 5G'),
+                ('kcm_proxy', '프록시', '인터넷'), ('kcm_firewall', '방화벽', '보안 차단'), ('kcm_netpref', '연결 제한 시간', '인터넷')],
+    'display': [('kcm_kscreen', '모니터 여러 대, 방향, 주사율', '듀얼 회전 헤르츠'), ('kcm_nightlight', '눈이 편한 화면', '야간 블루라이트'), ('kcm_nighttime', '낮과 밤의 시각', '일출 일몰 위치')],
+    'sound': [('kcm_pulseaudio', '앱마다 음량 정하기', '출력 장치'), ('kcm_soundtheme', '알림 소리', '효과음')],
+    'look': [('kcm_fonts', '글꼴', '글자 폰트 크기'), ('kcm_fontinst', '글꼴 설치와 관리', '폰트'), ('kcm_icons', '아이콘', '그림'), ('kcm_cursortheme', '마우스 포인터 모양', '커서'), ('kcm_colors', '색', '강조 색 테마'),
+             ('kcm_style', '앱 모양', '단추 스타일'), ('kcm_desktoptheme', '작업 표시줄과 메뉴 모양', '플라스마 테마'), ('kcm_kwindecoration', '창 테두리', '제목 표시줄 단추'), ('kcm_animations', '움직임 효과', '애니메이션 속도')],
+    'input': [('kcm_keyboard', '키보드', '자판 반복 넘락 레이아웃'), ('kcm_keys', '단축키', '키 조합'), ('kcm_fcitx5', '한글 입력기', '한영 전환 일본어 중국어'), ('kcm_mouse', '마우스', '속도 휠 왼손'), ('kcm_touchpad', '터치패드', '탭 두 손가락 스크롤 노트북'),
+              ('kcm_touchscreen', '터치스크린', '손가락'), ('kcm_tablet', '그림 태블릿', '펜 와콤'), ('kcm_gamecontroller', '게임 컨트롤러', '패드 조이스틱'), ('kcm_virtualkeyboard', '화면 키보드', '가상'), ('kcm_plasmakeyboard', '화면 키보드 자세히', '가상 소리 진동')],
+    'apps': [('kcm_componentchooser', '기본 앱', '브라우저 메일 연결'), ('kcm_filetypes', '파일을 열 앱', '확장자 연결'), ('kcm_notifications', '알림', '방해 금지 배지'), ('kcm_autostart', '켤 때 저절로 여는 앱', '자동 시작'), ('kcm_smserver', '끌 때와 켤 때', '창 다시 열기 확인 로그아웃'),
+             ('kcm_webshortcuts', '웹 검색 줄임말', '검색 엔진'), ('kcmspellchecking', '맞춤법 검사', '언어 사전'), ('kcm_solid_actions', '장치를 꽂았을 때 할 일', 'USB 동작'), ('kcm_audiocd', '오디오 CD', '음악 시디')],
+    'windows': [('kcm_workspace', '클릭과 화면 반응', '두 번 클릭 한 번 툴팁'), ('kcm_kwinoptions', '창 동작', '포커스 두 번 클릭 제목'), ('kcm_kwintabbox', '창 전환 (Alt+Tab)', '작업 전환기'), ('kcm_kwinscreenedges', '화면 모서리', '가장자리 핫코너'),
+                ('kcm_kwintouchscreen', '화면 가장자리 밀기', '터치 제스처'), ('kcm_kwin_effects', '창 효과', '흐리기 투명 흔들리는'), ('kcm_kwin_virtualdesktops', '가상 바탕 화면', '데스크톱 여러 개'), ('kcm_kwinrules', '창 규칙', '특정 앱 크기 위치'),
+                ('kcm_plasmasearch', '검색', '실행 메뉴 찾기'), ('kcm_activities', '활동', '작업 공간'), ('kcm_kwin_scripts', '창 관리 스크립트', '확장'), ('kcm_kwinxwayland', '오래된 앱 호환', 'X11 엑스')],
+    'lock': [('kcm_users', '사용자', '계정 추가 가족 사진'), ('kcm_kwallet5', '암호 보관함', 'KWallet 지갑'), ('kcm_recentFiles', '최근 파일 기록', '개인 정보 지우기')],
+    'system': [('kcm_clock', '날짜와 시간', '시계 시간대'), ('kcm_regionandlang', '지역과 언어', '한국어 영어 통화 형식'), ('kcm_powerdevilprofilesconfig', '전원과 절전', '배터리 덮개 화면 끄기'), ('kcm_access', '접근성', '돋보기 확대 읽어 주기 색맹 고정 키'), ('kcm_printer_manager', '프린터', '인쇄 스캐너'),
+               ('kcm_disks', '디스크 상태', 'SSD 수명 스마트'), ('kcm_energyinfo', '배터리 사용 기록', '에너지'), ('kcm_device_automounter', 'USB 저장 장치', '자동 연결 마운트'), ('kcm_baloofile', '파일 검색', '색인'), ('kcm_desktoppaths', '폴더 위치', '문서 다운로드 사진'),
+               ('kcm_kup', '백업', '파일 보관'), ('kcm_bolt', '썬더볼트', 'Thunderbolt 독'), ('kcm_kamera', '디지털 카메라', '사진기'), ('kcm_kded', '뒤에서 도는 서비스', '배경'), ('kcm_notificationhelper', '시스템 알림', '드라이버 코덱')],
+}
+# KDE의 다른 프로그램이 열려고 하면 우리 화면으로 보낼 것
+OURS = {'kcm_updates': 'update', 'kcm_wallpaper': 'look', 'kcm_lookandfeel': 'look', 'kcm_screenlocker': 'lock', 'kcm_landingpage': 'connect'}
+PLACE = {name: page for page, rows in MORE.items() for name, *_ in rows}
+TITLE = {name: title for rows in MORE.values() for name, title, _ in rows}
+
+
+def library():
+    """kcm/kcm.cpp로 만든 연결 부품. 처음 쓸 때 부름"""
+    if not hasattr(library, 'kept'):
+        lib = ctypes.CDLL('/usr/lib/sonogon/kcm.so')
+        lib.sonogon_kcm.restype = ctypes.c_void_p
+        lib.sonogon_kcm.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
+        lib.sonogon_kcm_dirty.argtypes = lib.sonogon_kcm_save.argtypes = [ctypes.c_void_p]
+        library.kept = lib
+    return library.kept
 
 
 def tool(name):
@@ -115,6 +154,31 @@ def button(text, act):
     b = QPushButton(text)
     b.clicked.connect(lambda: act())
     return b
+
+
+def more_card(page):
+    """이 화면의 '더 자세히' 목록. 누르면 같은 창 안에서 열림"""
+    names = QListWidget(objectName='names')
+    names.setIconSize(QSize(22, 22))
+    names.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    for name, title, _ in MORE[page]:
+        item = QListWidgetItem(kcm_icon(name), title)
+        item.setData(Qt.ItemDataRole.UserRole, name)
+        names.addItem(item)
+    names.setFixedHeight(names.sizeHintForRow(0) * names.count() + 6)
+    names.itemClicked.connect(lambda i: names.window().open_more(i.data(Qt.ItemDataRole.UserRole)))
+    names.itemActivated.connect(lambda i: names.window().open_more(i.data(Qt.ItemDataRole.UserRole)))
+    card = Card()
+    card.box.addWidget(names)
+    return card
+
+
+def kcm_icon(name):
+    try:
+        with open(f'/usr/share/applications/{name}.desktop') as f:
+            return QIcon.fromTheme(next(line[5:].strip() for line in f if line.startswith('Icon=')))
+    except (OSError, StopIteration):
+        return QIcon.fromTheme('preferences-other')
 
 
 class Page(QWidget):
@@ -309,8 +373,6 @@ class Display(Page):
         self.outputs = QVBoxLayout()
         self.add(self.light_card)
         self.box.addLayout(self.outputs)
-        self.add(Card(('눈이 편한 화면', button('시간 정하기…', lambda: launch('kcmshell6', 'kcm_nightlight'))),
-                      ('모니터 여러 대, 방향, 주사율', button('자세히…', lambda: launch('kcmshell6', 'kcm_kscreen')))))
 
     def load(self):
         Later(brightness, self.show_light)
@@ -451,7 +513,7 @@ class Sound(Page):
             self.add(card)
         self.none = soft('소리 장치를 찾지 못했습니다.')
         self.none.hide()
-        self.add(self.none, Card(('앱마다 음량 정하기', button('자세히…', lambda: launch('kcmshell6', 'kcm_pulseaudio')))))
+        self.add(self.none)
 
     def load(self):
         Later(sound_state, self.show_state)
@@ -501,8 +563,6 @@ class System(Page):
         self.name = QLabel()
         more = Card()
         more.row('내 이름', self.name, button('바꾸기…', self.rename))
-        more.row('날짜와 시간', button('바꾸기…', lambda: launch('kcmshell6', 'kcm_clock')))
-        more.row('전원과 절전', button('바꾸기…', lambda: launch('kcmshell6', 'kcm_powerdevilprofilesconfig')))
         more.row('라이선스와 소스 코드', button('보기…', lambda: launch('/usr/lib/sonogon/about')))
         last = Card()
         last.row('컴퓨터 초기화', button('초기화…', lambda: launch('/usr/lib/sonogon/reset')), note='파일, 앱, 설정을 모두 지우고 처음 상태로 되돌립니다.')
@@ -527,16 +587,17 @@ class System(Page):
 # ---------------------------------------------------------------- 창
 
 class Window(QWidget):
-    PAGES = [('connect', '연결', 'network-wireless', '와이파이 인터넷 블루투스 이어폰 네트워크 랜'), ('display', '화면', 'video-display', '밝기 해상도 글자 크기 모니터 야간'),
+    PAGES = [('connect', '연결', 'network-wireless', '와이파이 인터넷 블루투스 이어폰 네트워크 랜'), ('display', '화면', 'video-display', '밝기 해상도 글자 크기 모니터'),
              ('sound', '소리', 'audio-volume-high', '음량 볼륨 스피커 마이크 이어폰'), ('look', '꾸미기', 'preferences-desktop-theme-global', '배경화면 테마 다크 어두운 밝은 모드 작업 표시줄 위젯'),
-             ('lock', '잠금과 암호', 'preferences-desktop-user-password', '비밀번호 자동 잠금 보안'), ('update', '소프트웨어 업데이트', 'system-software-update', '새 버전'),
-             ('system', '시스템', 'computer', '정보 메모리 저장 공간 이름 날짜 시간 전원 절전 초기화 라이선스')]
+             ('input', '키보드와 마우스', 'input-keyboard', '입력'), ('apps', '앱과 알림', 'preferences-desktop-default-applications', '프로그램'),
+             ('windows', '창과 바탕 화면', 'preferences-system-windows', '효과'), ('lock', '잠금과 암호', 'preferences-desktop-user-password', '비밀번호 자동 잠금 보안'),
+             ('update', '소프트웨어 업데이트', 'system-software-update', '새 버전'), ('system', '시스템', 'computer', '정보 메모리 저장 공간 이름 초기화 라이선스')]
 
     def __init__(self, first):
         super().__init__()
         self.setWindowTitle('설정')
         self.setStyleSheet(STYLE)
-        self.resize(940, 660)
+        self.resize(1040, 720)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(14, 14, 0, 14)
         outer.setSpacing(18)
@@ -553,28 +614,112 @@ class Window(QWidget):
             item = QListWidgetItem(QIcon.fromTheme(icon), title)
             item.setData(Qt.ItemDataRole.UserRole, title + ' ' + words)
             self.side.addItem(item)
+        for name, title in TITLE.items():                  # 찾을 때만 보이는 것
+            item = QListWidgetItem(kcm_icon(name), title)
+            item.setData(Qt.ItemDataRole.UserRole, title + ' ' + next(w for n, _, w in MORE[PLACE[name]] if n == name))
+            item.setData(Qt.ItemDataRole.UserRole + 1, name)
+            self.side.addItem(item)
+            item.setHidden(True)
         left.addWidget(self.side, 1)
-        more = button('고급 설정', lambda: launch('systemsettings'))
-        more.setToolTip('프린터, 키보드, 단축키처럼 여기에 없는 것')
-        more.setMinimumHeight(38)
-        left.addWidget(more)
         holder = QWidget()
         holder.setLayout(left)
         left.setContentsMargins(0, 0, 0, 0)
         holder.setFixedWidth(218)
         outer.addWidget(holder)
         right = QVBoxLayout()
+        head = QHBoxLayout()
+        self.back = button('뒤로', lambda: self.leave() and self.open(self.page))
+        self.back.setIcon(QIcon.fromTheme('go-previous'))
+        self.back.setMinimumHeight(34)
+        self.back.hide()
         self.title = QLabel(objectName='title')
-        right.addWidget(self.title)
+        head.addWidget(self.back)
+        head.addWidget(self.title, 1)
+        right.addLayout(head)
         self.stack = QStackedWidget()
         right.addWidget(self.stack, 1)
         outer.addLayout(right, 1)
         self.made = {}
         for _ in self.PAGES:
             self.stack.addWidget(QWidget())
-        self.side.currentRowChanged.connect(self.open)
-        keys = [p[0] for p in self.PAGES]
-        self.side.setCurrentRow(keys.index(first) if first in keys else 0)
+        self.page, self.more, self.more_name, self.more_at = 0, None, None, None
+        self.keys = [p[0] for p in self.PAGES]
+        self.side.currentRowChanged.connect(self.go)
+        self.side.itemClicked.connect(lambda i: self.go(self.side.row(i)))         # 자세한 화면에서 같은 이름을 다시 누르면 돌아감
+        first = OURS.get(first, first)
+        self.side.setCurrentRow(self.keys.index(first) if first in self.keys else self.keys.index(PLACE.get(first, 'connect')))
+        if first.startswith('kcm'):
+            self.open_more(first)
+
+    def mark(self, row):
+        self.side.blockSignals(True)
+        self.side.setCurrentRow(row)
+        self.side.blockSignals(False)
+
+    def go(self, row):
+        if row < 0:
+            return
+        name = self.side.item(row).data(Qt.ItemDataRole.UserRole + 1)
+        if name:
+            return self.open_more(name)
+        if row == self.page and not self.more and self.stack.currentIndex() == row and self.keys[row] in self.made:
+            return
+        if not self.leave():
+            return self.mark(self.page)
+        self.open(row)
+
+    def leave(self):
+        """자세한 화면을 닫음. 적용하지 않은 것이 있으면 물어봄. 그대로 머물면 False"""
+        if not self.more:
+            return True
+        if library().sonogon_kcm_dirty(self.more_at):
+            ask = QMessageBox(QMessageBox.Icon.Question, '설정', f"'{TITLE.get(self.more_name, '설정')}'에서 바꾼 것을 적용할까요?", parent=self)
+            yes = ask.addButton('적용', QMessageBox.ButtonRole.AcceptRole)
+            no = ask.addButton('적용하지 않기', QMessageBox.ButtonRole.DestructiveRole)
+            ask.addButton('취소', QMessageBox.ButtonRole.RejectRole)
+            ask.exec()
+            if ask.clickedButton() is yes:
+                library().sonogon_kcm_save(self.more_at)
+            elif ask.clickedButton() is not no:
+                return False
+        self.stack.removeWidget(self.more)
+        self.more.hide()
+        self.more.deleteLater()
+        self.more = self.more_name = self.more_at = None
+        self.back.hide()
+        return True
+
+    def open_more(self, name):
+        if name in OURS:
+            return self.go(self.keys.index(OURS[name]))
+        if name == self.more_name:
+            return self.mark(self.page)
+        if not self.leave():
+            return self.mark(self.page)
+        page = self.keys.index(PLACE.get(name, 'system'))
+        if self.page != page or self.keys[page] not in self.made:
+            self.open(page)
+        self.mark(page)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        area = QScrollArea(widgetResizable=True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        try:
+            at = library().sonogon_kcm(name.encode(), sip.unwrapinstance(area))
+        except OSError as e:
+            print('설정:', e, file=sys.stderr)
+            at = None
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not at:
+            area.deleteLater()
+            QMessageBox.warning(self, '설정', '이 설정은 열지 못했습니다.')
+            return
+        area.setWidget(sip.wrapinstance(at, QWidget))
+        self.more, self.more_name, self.more_at = area, name, at
+        self.stack.addWidget(area)
+        self.stack.setCurrentWidget(area)
+        self.title.setText(TITLE.get(name, '설정'))
+        self.back.show()
 
     def make(self, key):
         """화면은 처음 열 때 만듦 (창이 빨리 뜨게)"""
@@ -585,6 +730,9 @@ class Window(QWidget):
             w.addTab(looks.Wallpaper(), '배경화면')
             for name, kind in (('밝은/어두운 모드', looks.Mode), ('작업 표시줄', looks.Taskbar), ('위젯', looks.Widgets)):
                 w.addTab(kind(), name)
+            more = Page()
+            more.add(more_card('look'))
+            w.addTab(self.scroll(more), '더 자세히')
             w.currentChanged.connect(lambda i: getattr(w.widget(i), 'read', lambda: None)())
             return w, None
         if key in ('lock', 'update'):
@@ -595,9 +743,12 @@ class Window(QWidget):
             card.box.addWidget(inner)
             page = Page()
             page.add(card)
+            if key == 'lock':
+                page.add(more_card(key))
             page.load = inner.load if key == 'lock' else (lambda: None)
             return self.scroll(page), page
-        page = {'connect': Connect, 'display': lambda: Display(None), 'sound': Sound, 'system': System}[key]()
+        page = {'connect': Connect, 'display': lambda: Display(None), 'sound': Sound, 'system': System}.get(key, Page)()
+        page.add(more_card(key))
         return self.scroll(page), page
 
     def scroll(self, page):
@@ -614,6 +765,7 @@ class Window(QWidget):
     def open(self, i):
         if i < 0:
             return
+        self.page = i
         key, title, *_ = self.PAGES[i]
         self.title.setText(title)
         if key not in self.made:
@@ -630,14 +782,17 @@ class Window(QWidget):
         words = text.lower().split()
         for i in range(self.side.count()):
             item = self.side.item(i)
-            item.setHidden(not all(w in item.data(Qt.ItemDataRole.UserRole).lower() for w in words))
+            only = item.data(Qt.ItemDataRole.UserRole + 1)
+            item.setHidden(bool(only and not words) or not all(w in item.data(Qt.ItemDataRole.UserRole).lower() for w in words))
 
     def first_found(self):
         for i in range(self.side.count()):
             if not self.side.item(i).isHidden():
-                return self.side.setCurrentRow(i)
+                return self.go(i)
 
     def closeEvent(self, e):
+        if not self.leave():
+            return e.ignore()
         update = self.made.get('update')
         if update:
             for w in update.findChildren(QWidget):
@@ -647,11 +802,16 @@ class Window(QWidget):
 
 
 def main():
+    first = sys.argv[1] if len(sys.argv) > 1 else 'connect'
+    if first.startswith('kcm') and first not in PLACE and first not in OURS:
+        os.execv('/usr/bin/systemsettings', ['systemsettings', *sys.argv[1:]])          # 우리 앱에 없는 드문 화면
+    os.environ.setdefault('QT_QUICK_CONTROLS_STYLE', 'org.kde.desktop')
+    QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QApplication(sys.argv[:1])
     app.setApplicationName('설정')
     app.setDesktopFileName('sonogon-settings')
     app.setWindowIcon(QIcon.fromTheme('preferences-system'))
-    window = Window(sys.argv[1] if len(sys.argv) > 1 else 'connect')
+    window = Window(first)
     window.show()
     return app.exec()
 

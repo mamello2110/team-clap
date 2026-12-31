@@ -97,19 +97,21 @@ for name, line in notes.items():
     path, lw = word(line, 34, 2, 36, weight='Regular')
     pics.append((svg(round(lw) + 4, 48, f'<path d="{path}" fill="#c8c8c8"/>'), round(lw) + 4, 48, f'plymouth/themes/sonogon/{name}.png'))
 # 전원을 켤 때 운영체제를 고르는 화면(boot/menu): 이름표, 둥근 단추 조각, 안내. GRUB에는 우리 글꼴이 없으므로 모두 그림으로.
-# GRUB은 그림 오른쪽에 글자 자리를 남겨 두므로, 이름은 단추(408) 가운데에 오도록 그림(300) 안에서 오른쪽으로 치우쳐 그림
+# GRUB은 그림 오른쪽에 글자 자리를 남겨 두므로, 이름은 단추(290) 가운데에 오도록 그림(190) 안에서 오른쪽으로 치우쳐 그림
 MENU = '../../../boot/menu'
-pics.append((text, bw, bh, f'{MENU}/name.png'))
+nw = 300
+nh = round(nw * bh / bw)
+pics.append((svg(nw, nh, text.split('>', 1)[1].removesuffix('</svg>'), f'0 0 {bw} {bh}'), nw, nh, f'{MENU}/name.png'))
 for name in ('Windows', 'SonogonOS'):
-    path, lw = word(name, 30, base=43)
-    pics.append((svg(300, 64, f'<path transform="translate({190 - lw / 2:.2f})" d="{path}" fill="#fff"/>'), 300, 64, f'{MENU}/{name.lower()}.png'))
+    path, lw = word(name, 18, base=27)
+    pics.append((svg(190, 42, f'<path transform="translate({136 - lw / 2:.2f})" d="{path}" fill="#fff"/>'), 190, 42, f'{MENU}/{name.lower()}.png'))
 for kind, color in (('item', '#262626'), ('pick', ORANGE)):
-    for part, (px, py) in {'nw': (0, 0), 'n': (14, 0), 'ne': (18, 0), 'w': (0, 14), 'c': (14, 14), 'e': (18, 14), 'sw': (0, 18), 's': (14, 18), 'se': (18, 18)}.items():
-        pw, ph = 4 if 'n' == part or part in 'sc' else 14, 4 if part in 'wec' else 14
-        pics.append((svg(pw, ph, f'<rect width="32" height="32" rx="14" fill="{color}"/>', f'{px} {py} {pw} {ph}'), pw, ph, f'{MENU}/{kind}_{part}.png'))
-path, lw = word('방향키로 고르고 Enter를 누르세요. 그냥 두면 지난번에 쓴 것이 켜집니다.', 20, 2, 24, weight='Regular')
-pics.append((svg(round(lw) + 4, 34, f'<path d="{path}" fill="#a8a8a8"/>'), round(lw) + 4, 34, f'{MENU}/hint.png'))
-print('안내 그림 너비', round(lw) + 4, '이름 너비', bw)
+    for part, (px, py) in {'nw': (0, 0), 'n': (10, 0), 'ne': (14, 0), 'w': (0, 10), 'c': (10, 10), 'e': (14, 10), 'sw': (0, 14), 's': (10, 14), 'se': (14, 14)}.items():
+        pw, ph = 4 if part in ('n', 's', 'c') else 10, 4 if part in ('w', 'e', 'c') else 10
+        pics.append((svg(pw, ph, f'<rect width="24" height="24" rx="10" fill="{color}"/>', f'{px} {py} {pw} {ph}'), pw, ph, f'{MENU}/{kind}_{part}.png'))
+path, lw = word('방향키로 고르고 Enter를 누르세요. 그냥 두면 지난번에 쓴 것이 켜집니다.', 16, 2, 19, weight='Regular')
+pics.append((svg(round(lw) + 4, 26, f'<path d="{path}" fill="#a8a8a8"/>'), round(lw) + 4, 26, f'{MENU}/hint.png'))
+print('안내 그림 너비', round(lw) + 4, '이름 크기', nw, nh)
 pics.append((svg(256, 256, MARK, '1 1 46 46'), 256, 256, '../../etc/skel/.face'))
 pngs(pics)
 

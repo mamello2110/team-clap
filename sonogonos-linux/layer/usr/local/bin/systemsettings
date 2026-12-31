@@ -1,0 +1,6 @@
+#!/bin/sh
+# 다른 프로그램(작업 표시줄의 '설정…' 등)이 KDE 시스템 설정을 열면 우리 설정 앱이 대신 열리게 함
+case "$1" in
+    ''|kcm*) exec /usr/lib/sonogon/settings ${1:+"$1"} ;;
+    *) exec /usr/bin/systemsettings "$@" ;;
+esac

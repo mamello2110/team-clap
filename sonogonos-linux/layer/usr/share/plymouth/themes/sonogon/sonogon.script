@@ -2,30 +2,47 @@
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
-k = Math.Int(Window.GetHeight() / 1080 * 2 + 0.5) / 2;
-if (k < 1) k = 1;
-W = Window.GetWidth();
-H = Window.GetHeight();
-
 raw = Image("name.png");
-name.image = raw.Scale(raw.GetWidth() * k * 0.8, raw.GetHeight() * k * 0.8);
-name.sprite = Sprite(name.image);
-name.sprite.SetPosition(Math.Int(Window.GetX() + (W - name.image.GetWidth()) / 2), Math.Int(Window.GetY() + H * 0.46 - name.image.GetHeight() / 2), 10);
-
-bw = Math.Int(240 * k);
-bh = Math.Int(4 * k);
-bx = Math.Int(Window.GetX() + (W - bw) / 2);
-by = Math.Int(Window.GetY() + H * 0.60);
-track = Sprite(Image("track.png").Scale(bw, bh));
-track.SetPosition(bx, by, 10);
+track_raw = Image("track.png");
 fill_raw = Image("fill.png");
+name.sprite = Sprite();
+track = Sprite();
 fill = Sprite();
-fill.SetPosition(bx, by, 11);
+note_sprite = Sprite();
+note_raw = 0;
 shown = 0;
 goal = 0.04;
 drawn = 0;
+W = 0;
+H = 0;
+
+# 가운데에 놓기. 그래픽 드라이버가 켜지면서 화면 크기가 바뀌는 PC가 있어서, 바뀔 때마다 다시 부름
+fun place() {
+    global.W = Window.GetWidth();
+    global.H = Window.GetHeight();
+    global.k = Math.Int(H / 1080 * 2 + 0.5) / 2;
+    if (k < 1) global.k = 1;
+    global.bw = Math.Int(240 * k);
+    global.bh = Math.Int(4 * k);
+    global.bx = Math.Int(Window.GetX() + (W - bw) / 2);
+    global.by = Math.Int(Window.GetY() + H * 0.60);
+    name.image = raw.Scale(raw.GetWidth() * k * 0.8, raw.GetHeight() * k * 0.8);
+    name.sprite.SetImage(name.image);
+    name.sprite.SetPosition(Math.Int(Window.GetX() + (W - name.image.GetWidth()) / 2), Math.Int(Window.GetY() + H * 0.46 - name.image.GetHeight() / 2), 10);
+    track.SetImage(track_raw.Scale(bw, bh));
+    track.SetPosition(bx, by, 10);
+    fill.SetPosition(bx, by, 11);
+    global.drawn = 0;
+    if (note_raw) {
+        note = note_raw.Scale(note_raw.GetWidth() * k / 2, note_raw.GetHeight() * k / 2);
+        note_sprite.SetImage(note);
+        note_sprite.SetPosition(Math.Int(Window.GetX() + (W - note.GetWidth()) / 2), Math.Int(by + 40 * k), 12);
+    }
+}
+place();
 
 fun refresh() {
+    if (Window.GetWidth() != W || Window.GetHeight() != H) place();
     if (Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot") {
         track.SetOpacity(0);
         fill.SetOpacity(0);
@@ -53,9 +70,7 @@ Plymouth.SetQuitFunction(quit);
 # 문제가 생겼을 때의 안내 글 (글자가 아니라 미리 그려 둔 그림의 이름을 받음)
 fun message(text) {
     if (text != "msg-disk" && text != "msg-files" && text != "msg-check") return;
-    note_raw = Image(text + ".png");
-    note = note_raw.Scale(note_raw.GetWidth() * k / 2, note_raw.GetHeight() * k / 2);
-    global.note_sprite = Sprite(note);        # 함수가 끝나도 남아 있게
-    global.note_sprite.SetPosition(Math.Int(Window.GetX() + (W - note.GetWidth()) / 2), Math.Int(by + 40 * k), 12);
+    global.note_raw = Image(text + ".png");
+    place();
 }
 Plymouth.SetDisplayMessageFunction(message);
