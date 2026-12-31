@@ -3,10 +3,10 @@
   update-system get       정해진 사이트에서 새 버전을 받아 확인하고 저장 공간에 넣음. 다음에 켤 때 boot/init이 씀
   update-system restart   SonogonOS로 다시 시작
 주소는 부른 쪽이 정할 수 없고 /usr/lib/sonogon/update-site에 적힌 HTTPS 사이트만 씁니다.
-표준 출력: 받은 비율(0~100)을 한 줄씩.   끝 번호: 0 됨, 2 새것이 없음, 3 인터넷, 4 파일이 올바르지 않음, 5 저장 공간, 6 EXE로 해야 함"""
+안내의 서명이 update-keys/의 열쇠와 맞을 때만 받으므로, 사이트가 해킹되어도 가짜 업데이트는 설치되지 않습니다.
+표준 출력: 받은 비율(0~100)을 한 줄씩.   끝 번호: 0 됨, 2 새것이 없음, 3 인터넷, 4 파일이 올바르지 않음, 5 저장 공간, 6 EXE로 해야 함, 7 우리 서명이 아님"""
 import fcntl
 import hashlib
-import json
 import os
 import re
 import shutil
@@ -14,6 +14,10 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+
+sys.dont_write_bytecode = True
+sys.path.append('/usr/lib/sonogon')
+import signed_info
 
 DATA = '/run/sonogon/data'
 HOME = DATA + '/update'
@@ -48,8 +52,8 @@ def site():
 
 
 def latest():
-    with fetch(site() + 'latest.json') as r:
-        info = json.loads(r.read(100000))
+    with fetch(site() + 'update.json') as r:
+        info = signed_info.read(r.read(100000))
     if not (isinstance(info['number'], int) and isinstance(info['boot'], int) and isinstance(info['size'], int) and 0 < info['size'] < 1 << 30
             and re.fullmatch(r'sonogon-[0-9.]+\.squashfs', info['file']) and re.fullmatch(r'[0-9a-f]{64}', info['sha256'])):
         raise Stop(4)
@@ -146,6 +150,9 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             return get()
+        except signed_info.NotOurs as e:
+            print(e, file=sys.stderr)
+            return 7
         except Stop as e:
             return e.args[0]
         except (KeyError, TypeError, ValueError) as e:

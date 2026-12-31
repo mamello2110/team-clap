@@ -1,12 +1,15 @@
 #!/usr/bin/python3
 """소프트웨어 업데이트: 업데이트 사이트에서 새 버전을 찾아 받고, 다시 시작해서 적용합니다.
 --watch: 로그인한 뒤와 여섯 시간마다 조용히 확인하고, 새 버전이 있으면 알림을 띄움"""
-import json
 import os
 import subprocess
 import sys
 import time
 import urllib.request
+
+sys.dont_write_bytecode = True
+sys.path.append('/usr/lib/sonogon')
+import signed_info
 
 SITE = open('/usr/lib/sonogon/update-site').read().strip().rstrip('/') + '/'
 NUMBER, VERSION = open('/usr/lib/sonogon/release').read().split()[:2]
@@ -15,8 +18,8 @@ SEEN = os.path.expanduser('~/.cache/sonogon-update')
 
 
 def latest():
-    with urllib.request.urlopen(urllib.request.Request(SITE + 'latest.json', headers={'User-Agent': 'SonogonOS', 'Cache-Control': 'no-cache'}), timeout=20) as r:
-        info = json.loads(r.read(100000))
+    with urllib.request.urlopen(urllib.request.Request(SITE + 'update.json', headers={'User-Agent': 'SonogonOS', 'Cache-Control': 'no-cache'}), timeout=20) as r:
+        info = signed_info.read(r.read(100000))
     info['number'], info['version'] = int(info['number']), str(info['version'])[:20]
     info['notes'] = [str(n)[:200] for n in info.get('notes', [])][:12]
     return info
@@ -124,6 +127,9 @@ def window_class():
         def run(self):
             try:
                 self.done.emit(latest())
+            except signed_info.NotOurs as e:
+                print('업데이트 서명:', e, file=sys.stderr)
+                self.done.emit('fake')
             except Exception as e:
                 print('업데이트 확인:', e, file=sys.stderr)
                 self.done.emit(None)
@@ -181,7 +187,9 @@ def window_class():
             self.look.start()
 
         def found(self, info):
-            if info is None:
+            if info == 'fake':
+                self.fake()
+            elif info is None:
                 self.show_state('업데이트를 확인하지 못했습니다', '인터넷에 연결되어 있는지 확인해 주세요.', '다시 확인', self.check)
             elif info['number'] <= int(NUMBER):
                 self.show_state('최신 버전입니다', '', '다시 확인', self.check)
@@ -217,9 +225,14 @@ def window_class():
                 return self.ready()
             if code == 2:
                 return self.show_state('최신 버전입니다', '', '다시 확인', self.check)
+            if code == 7:
+                return self.fake()
             if code == 6:
                 return self.show_state('이번 업데이트는 윈도우에서 해야 합니다', '윈도우에서 새 SonogonOS.exe를 받아 "고치기 또는 업데이트"를 눌러 주세요.')
             self.show_state('업데이트하지 못했습니다', {3: '받는 도중에 인터넷이 끊겼습니다.', 4: '받은 파일이 올바르지 않아 쓰지 않았습니다. 잠시 뒤에 다시 해 주세요.', 5: '저장 공간이 부족하거나 열려 있지 않습니다.'}.get(code, '다시 해 주세요.') + ' 지금 쓰는 버전은 그대로입니다.', '다시 하기', self.check)
+
+        def fake(self):
+            self.show_state('업데이트를 받지 않았습니다', '소노곤OS가 만든 업데이트라는 서명을 확인하지 못했습니다. 지금 쓰는 버전은 안전하게 그대로 있습니다.\n잠시 뒤에도 같으면 사이트에 문제가 생긴 것일 수 있습니다.', '다시 확인', self.check)
 
         def ready(self):
             self.show_state('다시 시작하면 업데이트됩니다', '하던 일을 저장한 다음 눌러 주세요. 나중에 컴퓨터를 켤 때 적용해도 됩니다.', '다시 시작', self.restart)

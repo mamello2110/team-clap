@@ -58,6 +58,12 @@ sed -i 's/\${distro_id}/Ubuntu/g' /etc/apt/apt.conf.d/50unattended-upgrades
 EOF
 } > /etc/dpkg/dpkg.cfg.d/sonogon
 
+# 방화벽: 밖에서 들어오는 연결은 막고 나가는 것은 그대로. 근처의 프린터 찾기(mDNS)는 ufw의 기본 규칙에서 허용됨.
+# 휴대전화 연결(KDE Connect)을 쓰려면: sudo ufw allow kdeconnect
+sed -i 's/^ENABLED=no/ENABLED=yes/' /etc/ufw/ufw.conf; grep -q '^ENABLED=yes' /etc/ufw/ufw.conf
+# 설치용 USB에만 필요한 설정이 남아, 앱을 가두는 보호(사용자 네임스페이스 제한)가 꺼져 있었음
+rm -f /etc/sysctl.d/20-apparmor.conf
+
 # 원래 배포판의 바탕화면 바로가기와 라이브 세션 항목을 숨김
 rm -f /etc/skel/Desktop/*kubuntu* /etc/skel/Desktop/*kfocus* /usr/share/wayland-sessions/kubuntu-live-environment.desktop
 rmdir /etc/skel/Desktop 2>/dev/null || true
