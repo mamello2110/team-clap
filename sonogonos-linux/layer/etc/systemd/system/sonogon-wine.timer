@@ -1,0 +1,9 @@
+[Unit]
+Description=와인이 아직 없으면 설치해 봄
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target

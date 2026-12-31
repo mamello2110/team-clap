@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Programs
+Name[ko]=윈도우 프로그램 (Wine)
+Comment[ko]=윈도우용 .exe 프로그램을 열기
+Keywords=wine;windows;exe;msi;와인;윈도우;
+Icon=application-x-ms-dos-executable
+Exec=/usr/lib/sonogon/exe %f
+Terminal=false
+Categories=System;
+MimeType=application/vnd.microsoft.portable-executable;application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-shortcut;

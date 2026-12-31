@@ -1,0 +1,13 @@
+[Unit]
+Description=와인 설치 (처음 한 번)
+ConditionPathExists=!/var/lib/sonogon/wine-done
+After=network-online.target sonogon-chrome.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sonogon/install-wine
+TimeoutStartSec=infinity
+Nice=19
+CPUWeight=idle
+IOSchedulingClass=idle

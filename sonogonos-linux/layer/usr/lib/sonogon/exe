@@ -1,0 +1,36 @@
+#!/bin/sh
+# 윈도우 프로그램(.exe .msi .lnk)을 와인으로 엽니다.
+# 알림은 금방 사라지므로, 기다리는 동안 계속 보이는 창을 띄움 (닫아도 준비는 계속됨)
+note=
+say() { hush; kdialog --title "윈도우 프로그램" --icon sonogon --ok-label "숨기기" --msgbox "$1\n$2" > /dev/null 2>&1 9>&- & note=$!; }
+hush() { [ -z "$note" ] || kill "$note" 2>/dev/null; note=; }
+if [ ! -x /usr/bin/wine ]; then
+    if [ "$(systemctl show -P ActiveState sonogon-wine.service)" = activating ]; then
+        say "와인을 준비하고 있습니다" "처음 한 번만 설치합니다. 몇 분 걸리고, 끝나면 이 프로그램이 바로 열립니다."
+        while [ "$(systemctl show -P ActiveState sonogon-wine.service)" = activating ]; do sleep 2; done
+        hush
+    fi
+    [ -x /usr/bin/wine ] || exec kdialog --title "윈도우 프로그램" --icon sonogon --sorry "윈도우 프로그램을 여는 와인이 아직 없습니다.\n\n인터넷에 연결하고 소노곤 마켓에서 \"Wine\"을 설치해 주세요."
+fi
+export WINEDEBUG=-all
+prefix=${WINEPREFIX:-$HOME/.wine}
+(
+    flock 9                                              # 두 번 눌러도 준비는 한 번만. 와인에는 9번을 물려주지 않음(잠금을 계속 쥐고 있게 됨)
+    if [ ! -e "$prefix/sonogon-ready" ]; then
+        say "윈도우 프로그램을 준비하고 있습니다" "처음 한 번만 조금 걸립니다."
+        # 1. 와인의 메모장 같은 것이 우리 앱 대신 파일을 열지 않게 함  2. 윈도우의 한글 글꼴이 없으므로 우리 글꼴로 대신함
+        reg=$(mktemp --suffix=.reg)
+        {
+            printf 'REGEDIT4\n\n[HKEY_CURRENT_USER\\Software\\Wine\\FileOpenAssociations]\n"Enable"="N"\n\n[HKEY_CURRENT_USER\\Software\\Wine\\Fonts\\Replacements]\n'
+            for f in Gulim GulimChe Dotum DotumChe Batang BatangChe "Malgun Gothic" 굴림 굴림체 돋움 돋움체 바탕 바탕체 "맑은 고딕" "MS Shell Dlg" "MS Shell Dlg 2" Tahoma "Segoe UI"; do
+                printf '"%s"="Noto Sans CJK KR"\n' "$f"
+            done
+        } | sed 's/REGEDIT4/Windows Registry Editor Version 5.00/; s/$/\r/' | iconv -t UTF-16 > "$reg"       # 한글 이름이 깨지지 않게 UTF-16으로
+        wine regedit /S "$reg" 9>&-; code=$?
+        rm -f "$reg"; hush
+        [ $code = 0 ] || exit 1
+        : > "$prefix/sonogon-ready"
+    fi
+) 9> "${XDG_RUNTIME_DIR:-/tmp}/sonogon-wine.lock" || exec kdialog --title "윈도우 프로그램" --icon sonogon --error "와인을 준비하지 못했습니다."
+[ "$#" -gt 0 ] || exec wine winefile
+exec wine start /unix "$1"

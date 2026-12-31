@@ -1,0 +1,13 @@
+#!/bin/sh
+# 윈도우 프로그램을 여는 와인을 인터넷에서 한 번 설치합니다 (너무 커서 업데이트 파일에는 넣을 수 없음: 받는 양 약 210MB, 설치 후 1.2GB).
+# 끝나면 표시를 남기므로, 나중에 마켓에서 지우면 다시 설치하지 않습니다. 인터넷이 없었으면 타이머가 다시 해 봄.
+done=/var/lib/sonogon/wine-done
+mkdir -p "${done%/*}"
+[ -e $done ] && exit 0
+[ -x /usr/bin/wine ] && { : > $done; exit 0; }
+[ -e /run/sonogon/not-saved ] && exit 0                  # 끄면 사라지는 저장 공간에는 설치하지 않음
+[ "$(df --output=avail -m / | tail -n 1)" -gt 3000 ] || { echo "저장 공간이 모자라 와인을 설치하지 않음"; exit 0; }
+case $(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null) in
+'u 1'|'u 3') echo "휴대전화 인터넷에서는 받지 않음"; exit 0 ;;
+esac
+/usr/lib/sonogon/market-apt refresh > /dev/null && /usr/lib/sonogon/market-apt install wine && : > $done
