@@ -20,6 +20,9 @@ Item {
     readonly property bool resting: ready && !open && !leaving                       // 시계와 위젯이 보이는 상태
     readonly property bool card: open && !leaving                                   // 암호 칸이 보이는 상태
     function ms(n) { return Kirigami.Units.longDuration > 0 ? n : 0; }              // 시스템 설정에서 애니메이션을 끄면 동작 없이
+    SystemPalette { id: palette }                    // 암호 칸도 화면 색(밝은 모드, 어두운 모드)을 따라감
+    readonly property bool light: palette.window.hslLightness > 0.5
+    readonly property color ink: light ? "#1a1a1a" : "#ffffff"
     property bool waiting: false                     // 암호를 확인하는 중
     property string message: ""
     property date now: new Date()
@@ -149,7 +152,7 @@ Item {
         x: sign.x - 24; y: sign.y - 24
         width: sign.width + 48; height: sign.height + 48
         radius: 20
-        color: "#f21a1a1a"
+        color: ui.light ? "#f7ffffff" : "#f21a1a1a"
         opacity: sign.opacity
         visible: sign.visible
         scale: sign.scale
@@ -185,7 +188,7 @@ Item {
         Text {
             Layout.fillWidth: true
             text: ui.now.getHours() < 5 ? "늦은 밤이에요" : ui.now.getHours() < 12 ? "좋은 아침이에요" : ui.now.getHours() < 18 ? "좋은 오후예요" : "좋은 저녁이에요"
-            color: "#FF8A68"
+            color: ui.light ? "#C23A10" : "#FF8A68"
             font.pixelSize: 16
             font.weight: Font.Medium
         }
@@ -195,7 +198,7 @@ Item {
             text: kscreenlocker_userName
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: "#fff"
+            color: ui.ink
             font.pixelSize: 32
             font.weight: Font.Bold
         }
@@ -209,9 +212,9 @@ Item {
             echoMode: TextInput.Password
             inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
             placeholderText: "암호"
-            placeholderTextColor: "#b8b8b8"
+            placeholderTextColor: ui.light ? "#5c5c5c" : "#b8b8b8"
             readonly property bool dots: echoMode === TextInput.Password
-            color: dots ? "transparent" : "#fff"          // 가린 암호는 아래의 점으로 직접 그림
+            color: dots ? "transparent" : ui.ink          // 가린 암호는 아래의 점으로 직접 그림
             selectionColor: dots ? "transparent" : "#E85022"
             selectedTextColor: color
             onTextChanged: {
@@ -231,7 +234,7 @@ Item {
             Keys.onEscapePressed: ui.hide()
             background: Rectangle {
                 radius: height / 2
-                color: "#2e2e2e"
+                color: ui.light ? "#ececec" : "#2e2e2e"
                 border.width: box.activeFocus ? 2 : 0
                 border.color: "#FF5B2E"
                 Rectangle {                          // 글자를 넣을 때마다 테두리가 번지듯 퍼짐
@@ -267,10 +270,10 @@ Item {
                             id: dot
                             required property int index
                             width: 11; height: 11; radius: 5.5
-                            color: "#fff"
+                            color: ui.ink
                             transform: Translate { id: hop }
                             NumberAnimation on scale { from: 0; to: 1; duration: ui.ms(260); easing.type: Easing.OutBack; easing.overshoot: 3 }
-                            ColorAnimation on color { from: "#FF5B2E"; to: "#ffffff"; duration: ui.ms(420) }
+                            ColorAnimation on color { from: "#FF5B2E"; to: ui.ink; duration: ui.ms(420) }
                             SequentialAnimation {
                                 running: ui.waiting && ui.ms(1) > 0
                                 loops: Animation.Infinite
@@ -291,8 +294,8 @@ Item {
                 width: 40
                 height: 40
                 anchors.verticalCenter: parent.verticalCenter
-                background: Rectangle { radius: height / 2; color: parent.fill; border.width: parent.activeFocus ? 2 : 0; border.color: "#fff"; opacity: parent.down ? 0.7 : 1 }
-                contentItem: Item { Kirigami.Icon { anchors.centerIn: parent; width: 18; height: 18; source: glyph; color: "#fff"; isMask: true } }
+                background: Rectangle { radius: height / 2; color: parent.fill; border.width: parent.activeFocus ? 2 : 0; border.color: ui.ink; opacity: parent.down ? 0.7 : 1 }
+                contentItem: Item { Kirigami.Icon { anchors.centerIn: parent; width: 18; height: 18; source: glyph; color: parent.parent.fill.a > 0 ? "#fff" : ui.ink; isMask: true } }
             }
             Small {
                 anchors { right: go.left; rightMargin: 2 }
@@ -318,7 +321,7 @@ Item {
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
             text: ui.message || (ui.waiting ? "확인하는 중…" : caps.locked ? "Caps Lock이 켜져 있습니다." : "")
-            color: "#fff"
+            color: ui.ink
             font.pixelSize: 15
             font.weight: Font.Medium
         }
@@ -328,7 +331,7 @@ Item {
 
     Basic.AbstractButton {
         anchors { right: parent.right; bottom: parent.bottom; margins: 24 }
-        visible: ui.open && root.suspendToRamSupported
+        visible: ui.card && root.suspendToRamSupported
         width: 40; height: 40
         Accessible.name: "절전"
         onClicked: root.suspendToRam()

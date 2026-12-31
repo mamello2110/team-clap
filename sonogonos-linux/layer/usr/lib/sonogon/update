@@ -40,7 +40,19 @@ def failed():
         return 0
 
 
+def match_clock():
+    """2.9에서 고른 잠금 화면 설정에는 시계 글자 색(dark)이 없음"""
+    try:
+        with open(os.path.expanduser('~/.config/SonogonOS/lockscreen.conf'), encoding='utf-8') as f:
+            old = 'dark' not in f.read()
+        if old:
+            subprocess.run(['/usr/lib/sonogon/lock-look', '--match'], timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def watch():
+    match_clock()
     time.sleep(60)
     while True:
         wait = 6 * 3600

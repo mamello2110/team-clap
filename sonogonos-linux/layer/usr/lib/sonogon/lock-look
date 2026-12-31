@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 
-from PyQt6.QtCore import QDate, QSettings, QSize, Qt, QTimer, QUrl
+from PyQt6.QtCore import QCoreApplication, QDate, QSettings, QSize, Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QIcon, QImageReader
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDialog, QDateEdit, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                              QListWidgetItem, QPlainTextEdit, QPushButton, QScrollArea, QSlider, QTabWidget, QVBoxLayout, QWidget)
@@ -19,11 +19,11 @@ FILE = os.path.expanduser('~/.config/SonogonOS/lockscreen.conf')
 WALL = 'file:///usr/share/wallpapers/SonogonOS/'
 FIRST = {'style': 'wide', 'place': 'left-top', 'size': 1.0, 'color': '#FF5B2E', 'h24': False, 'date': True, 'widgets': ['calendar', 'system', 'music'], 'side': 'right',
          'note': '', 'ddayName': '', 'ddayDate': '', 'dim': 0.0, 'blur': False, 'follow': False,
-         'dark': False, 'spots': {}}                     # dark: 배경이 밝아서 시계 글자를 어둡게, spots: 직접 끌어다 놓은 자리
+         'dark': False, 'hour': '', 'spots': {}}                     # dark: 배경이 밝아서 시계 글자를 어둡게, hour: 시 숫자의 색(비어 있으면 저절로), spots: 직접 끌어다 놓은 자리
 STYLES = [('기본', 'wide'), ('두 줄', 'stack'), ('얇게', 'thin'), ('바늘 시계', 'analog'), ('없음', 'none')]
 PLACES = [('왼쪽 위', 'left-top'), ('가운데 위', 'top'), ('한가운데', 'center'), ('왼쪽 아래', 'left-bottom')]
 SIZES = [('작게', 0.75), ('보통', 1.0), ('크게', 1.3)]
-COLORS = [('주황', '#FF5B2E'), ('흰색', '#FFFFFF'), ('노랑', '#FFC83D'), ('초록', '#4CD787'), ('하늘', '#5CC8FF'), ('보라', '#B08CFF'), ('분홍', '#FF7EB0')]
+COLORS = [('주황', '#FF5B2E'), ('흰색', '#FFFFFF'), ('검정', '#1A1A1A'), ('노랑', '#FFC83D'), ('초록', '#4CD787'), ('하늘', '#5CC8FF'), ('보라', '#B08CFF'), ('분홍', '#FF7EB0')]
 WIDGETS = {'calendar': '달력', 'system': '인터넷, CPU, 메모리, 배터리', 'music': '음악 (재생 중일 때만)', 'dday': '기념일 (D-day)', 'note': '메모'}
 
 
@@ -245,8 +245,8 @@ class LockLook(QWidget):
         self.show_places()
         for w in (self.style, self.size):
             w.show_value(o[w.key])
-        if o['color'] in [c for _, c in COLORS]:
-            self.colors.button([c for _, c in COLORS].index(o['color'])).setChecked(True)
+        for key in self.colors:
+            self.show_color(key)
         date = QDate.fromString(o['ddayDate'], 'yyyy-MM-dd')
         for w, put in ((self.h24, lambda: self.h24.setChecked(o['h24'])), (self.date, lambda: self.date.setChecked(o['date'])), (self.blur, lambda: self.blur.setChecked(o['blur'])), (self.follow, lambda: self.follow.setChecked(o['follow'])),
                        (self.dim, lambda: self.dim.setValue(round(o['dim'] * 100))), (self.note, lambda: self.note.setPlainText(o['note'])), (self.dday, lambda: self.dday.setText(o['ddayName'])),
@@ -334,25 +334,8 @@ class LockLook(QWidget):
         grid.setVerticalSpacing(12)
         grid.setColumnStretch(1, 1)
         self.style, self.place, self.size = self.choice('style', STYLES), self.choice('place', PLACES), self.choice('size', SIZES)
-        colors = QWidget()
-        row = QHBoxLayout(colors)
-        row.setContentsMargins(0, 0, 0, 0)
-        self.colors = QButtonGroup(self)
-        for i, (name, c) in enumerate(COLORS):
-            b = QPushButton()
-            b.setCheckable(True)
-            b.setFixedSize(34, 34)
-            b.setToolTip(name)
-            b.setAccessibleName(name)
-            b.setStyleSheet(f'QPushButton {{ background: {c}; border: 2px solid palette(mid); border-radius: 17px; }} QPushButton:checked {{ border: 4px solid palette(text); }} QPushButton:focus {{ border-color: palette(text); }}')
-            self.colors.addButton(b, i)
-            row.addWidget(b)
-        self.colors.idClicked.connect(lambda i: self.change(color=COLORS[i][1]))
-        more = QPushButton('다른 색…')
-        more.setMinimumHeight(34)
-        more.clicked.connect(self.color)
-        row.addWidget(more)
-        row.addStretch()
+        self.colors = {}
+        hours, minutes = self.color_row('hour', True), self.color_row('color', False)
         checks = QWidget()
         row = QHBoxLayout(checks)
         row.setContentsMargins(0, 0, 0, 0)
@@ -362,20 +345,57 @@ class LockLook(QWidget):
         for w in (self.date, self.h24):
             row.addWidget(w)
         row.addStretch()
-        for i, (name, w) in enumerate((('모양', self.style), ('자리', self.place), ('크기', self.size), ('색', colors), ('', checks))):
+        for i, (name, w) in enumerate((('모양', self.style), ('자리', self.place), ('크기', self.size), ('시 색', hours), ('분 색', minutes), ('', checks))):
             grid.addWidget(QLabel(name), i, 0)
             grid.addWidget(w, i, 1)
-        grid.setRowStretch(5, 1)
+        grid.setRowStretch(6, 1)
         return page
 
-    def color(self):
-        c = QColorDialog.getColor(QColor(self.options['color']), self, '시계 색')
+    def color_row(self, key, auto):
+        """색 단추 줄. auto: 배경에 맞춰 저절로 정하는 단추도 함께"""
+        row_widget = QWidget()
+        row = QHBoxLayout(row_widget)
+        row.setContentsMargins(0, 0, 0, 0)
+        group = self.colors[key] = QButtonGroup(self)
+        if auto:
+            b = QPushButton('자동')
+            b.setCheckable(True)
+            b.setMinimumHeight(34)
+            b.setToolTip('배경이 밝으면 어둡게, 어두우면 밝게')
+            group.addButton(b, len(COLORS))
+            row.addWidget(b)
+        name_of = '시' if key == 'hour' else '분'
+        for i, (name, c) in enumerate(COLORS):
+            b = QPushButton()
+            b.setCheckable(True)
+            b.setFixedSize(34, 34)
+            b.setToolTip(name)
+            b.setAccessibleName(f'{name_of} {name}')
+            b.setStyleSheet(f'QPushButton {{ background: {c}; border: 2px solid palette(mid); border-radius: 17px; }} QPushButton:checked {{ border: 4px solid palette(highlight); }} QPushButton:focus {{ border-color: palette(text); }}')
+            group.addButton(b, i)
+            row.addWidget(b)
+        group.idClicked.connect(lambda i: self.change(**{key: COLORS[i][1] if i < len(COLORS) else ''}))
+        more = QPushButton('다른 색…')
+        more.setMinimumHeight(34)
+        more.clicked.connect(lambda: self.pick_color(key, name_of))
+        row.addWidget(more)
+        row.addStretch()
+        return row_widget
+
+    def show_color(self, key):
+        group, value = self.colors[key], self.options[key].upper()
+        at = len(COLORS) if not value else next((i for i, (_, c) in enumerate(COLORS) if c == value), -1)
+        group.setExclusive(False)
+        for b in group.buttons():
+            b.setChecked(group.id(b) == at)
+        group.setExclusive(True)
+
+    def pick_color(self, key, name):
+        now = self.options[key] or ('#1A1A1A' if self.options['dark'] else '#FFFFFF')
+        c = QColorDialog.getColor(QColor(now), self, f'{name} 색')
         if c.isValid():
-            self.colors.setExclusive(False)
-            for b in self.colors.buttons():
-                b.setChecked(False)
-            self.colors.setExclusive(True)
-            self.change(color=c.name().upper())
+            self.change(**{key: c.name().upper()})
+            self.show_color(key)
 
     # ------------------------------------------------------------ 위젯
 
@@ -468,6 +488,12 @@ class LockLook(QWidget):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--match']:                      # 예전 버전에서 고른 밝은 배경에도 시계 글자 색을 맞춤 (update가 로그인할 때 부름)
+        app = QCoreApplication(sys.argv)
+        chosen = load()
+        match(chosen, glare(*background()))
+        save(chosen)
+        sys.exit(0)
     app = QApplication(sys.argv)
     app.setApplicationName('잠금화면 꾸미기')
     app.setDesktopFileName('sonogon-customize')

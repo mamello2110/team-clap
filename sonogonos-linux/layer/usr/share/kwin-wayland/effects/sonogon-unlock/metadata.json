@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Category": "Appearance",
+        "Description": "Fade from the lock screen to the desktop",
+        "Description[ko]": "잠금 화면에서 바탕화면으로 부드럽게 넘어갑니다",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-windows-effect-login",
+        "Id": "sonogon-unlock",
+        "License": "GPL",
+        "Name": "Unlock",
+        "Name[ko]": "잠금 해제"
+    },
+    "X-KDE-Ordering": 41,
+    "X-Plasma-API": "javascript"
+}

@@ -2,6 +2,7 @@
 // 값이 없거나 이상하면 처음 모양을 씀: 잘못된 설정 때문에 잠금 화면이 망가지면 안 됨
 import QtQuick
 import QtQuick.Effects
+import org.kde.kirigami as Kirigami
 
 Item {
     id: face
@@ -12,20 +13,25 @@ Item {
     property bool editing: false                     // 설정의 미리보기: 끌어서 옮길 수 있음
     signal placed(string what, real across, real down)          // 끌어다 놓은 자리(0~1)
     readonly property var options: read(text)
+    // 상자 색은 화면 색(밝은 모드, 어두운 모드)을 따라감. 암호 칸도 같은 색을 씀
+    SystemPalette { id: palette }
+    readonly property bool light: palette.window.hslLightness > 0.5
+    readonly property var tone: light ? { box: "#ebffffff", ink: "#1a1a1a", soft: "#5c5c5c", accent: "#C23A10", track: "#d8d8d8", line: "#33000000" }
+                                      : { box: "#d91a1a1a", ink: "#ffffff", soft: "#b4b4b4", accent: "#FF8A68", track: "#3a3a3a", line: "#40ffffff" }
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     property date now: new Date()
 
     readonly property var parts: ({ calendar: "SonogonCalendar.qml", system: "SonogonSystem.qml", music: "SonogonMusic.qml", note: "SonogonNote.qml", dday: "SonogonDday.qml" })
 
     function read(text) {
-        const first = { style: "wide", place: "left-top", size: 1, color: "#FF5B2E", h24: false, date: true, widgets: ["calendar", "system", "music"], side: "right", note: "", ddayName: "", ddayDate: "", dim: 0, blur: false, dark: false, spots: {} };
+        const first = { style: "wide", place: "left-top", size: 1, color: "#FF5B2E", h24: false, date: true, widgets: ["calendar", "system", "music"], side: "right", note: "", ddayName: "", ddayDate: "", dim: 0, blur: false, dark: false, hour: "", spots: {} };
         let got = {};
         try { got = JSON.parse(text) || {}; } catch (e) { }
         const good = {
             style: v => ["wide", "stack", "thin", "analog", "none"].includes(v), place: v => ["left-top", "top", "center", "left-bottom"].includes(v),
             size: v => v >= 0.5 && v <= 1.6, color: v => /^#[0-9a-fA-F]{6}$/.test(v), h24: v => typeof v === "boolean", date: v => typeof v === "boolean",
             widgets: v => Array.isArray(v), side: v => v === "left" || v === "right", note: v => typeof v === "string", ddayName: v => typeof v === "string", ddayDate: v => typeof v === "string",
-            dim: v => v >= 0 && v <= 0.8, blur: v => typeof v === "boolean", dark: v => typeof v === "boolean", spots: v => v && typeof v === "object" };
+            dim: v => v >= 0 && v <= 0.8, blur: v => typeof v === "boolean", dark: v => typeof v === "boolean", hour: v => v === "" || /^#[0-9a-fA-F]{6}$/.test(v), spots: v => v && typeof v === "object" };
         for (const k in first) if (k in got && good[k](got[k])) first[k] = got[k];
         first.widgets = first.widgets.filter((w, i, all) => face.parts[w] && all.indexOf(w) === i);
         const spots = {};                            // 직접 옮긴 자리: 남는 폭과 높이에서의 비율이라 화면 크기가 달라도 밖으로 나가지 않음
@@ -143,7 +149,7 @@ Item {
                 Text {
                     id: hours
                     text: face.hour + (face.options.style === "thin" ? ":" : "")
-                    color: face.ink
+                    color: face.options.hour || face.ink
                     font.pixelSize: body.big
                     font.weight: face.options.style === "thin" ? Font.Light : Font.Bold
                     font.letterSpacing: -3 * face.unit
@@ -162,7 +168,7 @@ Item {
                         height: body.big * 0.92
                         verticalAlignment: Text.AlignVCenter
                         text: index ? face.minute : face.hour.padStart(2, "0")
-                        color: index ? face.options.color : face.ink
+                        color: index ? face.options.color : face.options.hour || face.ink
                         font.pixelSize: body.big
                         font.weight: Font.Black
                         font.letterSpacing: -5 * face.unit
@@ -176,15 +182,15 @@ Item {
                 width: Math.round(300 * face.unit * face.options.size)
                 height: width
                 radius: width / 2
-                color: "#b31a1a1a"
-                border { width: Math.max(1, 2 * face.unit); color: "#40ffffff" }
+                color: face.tone.box
+                border { width: Math.max(1, 2 * face.unit); color: face.tone.line }
                 Repeater {
                     model: 12
                     Item {
                         required property int index
                         anchors.fill: parent
                         rotation: index * 30
-                        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: dial.width * 0.055; width: Math.max(2, dial.width * (parent.index % 3 ? 0.008 : 0.014)); height: dial.width * (parent.index % 3 ? 0.035 : 0.07); radius: width / 2; color: parent.index % 3 ? "#80ffffff" : "#fff" }
+                        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: dial.width * 0.055; width: Math.max(2, dial.width * (parent.index % 3 ? 0.008 : 0.014)); height: dial.width * (parent.index % 3 ? 0.035 : 0.07); radius: width / 2; color: face.tone.ink; opacity: parent.index % 3 ? 0.5 : 1 }
                     }
                 }
                 component Hand: Item {
@@ -194,10 +200,10 @@ Item {
                     anchors.fill: parent
                     Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: dial.width * (0.5 - parent.long_); width: dial.width * parent.wide; height: dial.width * (parent.long_ + 0.05); radius: width / 2; color: parent.ink; antialiasing: true }
                 }
-                Hand { long_: 0.24; wide: 0.03; ink: "#fff"; rotation: (face.now.getHours() % 12) * 30 + face.now.getMinutes() / 2 }
+                Hand { long_: 0.24; wide: 0.03; ink: face.options.hour || face.tone.ink; rotation: (face.now.getHours() % 12) * 30 + face.now.getMinutes() / 2 }
                 Hand { long_: 0.36; wide: 0.022; ink: face.options.color; rotation: face.now.getMinutes() * 6 + face.now.getSeconds() / 10 }
-                Hand { long_: 0.39; wide: 0.006; ink: "#ccffffff"; rotation: face.now.getSeconds() * 6 }
-                Rectangle { anchors.centerIn: parent; width: dial.width * 0.05; height: width; radius: width / 2; color: "#fff" }
+                Hand { long_: 0.39; wide: 0.006; ink: face.tone.soft; rotation: face.now.getSeconds() * 6 }
+                Rectangle { anchors.centerIn: parent; width: dial.width * 0.05; height: width; radius: width / 2; color: face.tone.ink }
             }
             Text {
                 visible: face.options.date
@@ -254,14 +260,20 @@ Item {
             x: grip.held ? grip.heldX : spot ? spot[0] * (face.width - width) : face.west ? face.edge : face.width - width * scale - face.edge
             y: grip.held ? grip.heldY : spot ? spot[1] * (face.height - height) : queue
             z: grip.held ? 2 : 1
-            Rectangle { anchors.fill: parent; radius: 16; color: "#d91a1a1a" }
-            Text { visible: !tile.full; anchors.centerIn: parent; text: ({ music: "음악 (재생 중일 때 나옴)", note: "메모 (비어 있음)", dday: "기념일" })[tile.modelData] ?? ""; color: "#c8c8c8"; font.pixelSize: 18 }
+            Rectangle { anchors.fill: parent; radius: 16; color: face.tone.box }
+            Text { visible: !tile.full; anchors.centerIn: parent; text: ({ music: "음악 (재생 중일 때 나옴)", note: "메모 (비어 있음)", dday: "기념일" })[tile.modelData] ?? ""; color: face.tone.soft; font.pixelSize: 18 }
             Loader {
                 id: content
                 visible: tile.full
+                Kirigami.Theme.inherit: false                 // 음악과 배터리는 KDE의 부품이라 테마 색을 씀
+                Kirigami.Theme.colorSet: face.light ? Kirigami.Theme.Window : Kirigami.Theme.Complementary
+                Kirigami.Theme.textColor: face.tone.ink
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }          // 높이는 내용이 정함
                 source: face.parts[tile.modelData]
-                onLoaded: if ("options" in item) item.options = Qt.binding(() => face.options)
+                onLoaded: {
+                    if ("options" in item) item.options = Qt.binding(() => face.options);
+                    if ("tone" in item) item.tone = Qt.binding(() => face.tone);
+                }
             }
             Grip { id: grip; what: tile.modelData; thing: tile }
         }
