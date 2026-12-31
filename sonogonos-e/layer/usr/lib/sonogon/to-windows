@@ -2,6 +2,9 @@
 import subprocess, sys
 from PyQt6.QtWidgets import QApplication, QMessageBox
 app = QApplication(sys.argv)
+import style
+style.dress(app)
+app.setApplicationName('sonogon-windows')
 box = QMessageBox(QMessageBox.Icon.Question, 'SonogonOS', '컴퓨터를 다시 시작해서 윈도우로 돌아갈까요?\n저장하지 않은 작업이 있으면 먼저 저장해 주세요.')
 yes = box.addButton('다시 시작', QMessageBox.ButtonRole.AcceptRole)
 box.addButton('취소', QMessageBox.ButtonRole.RejectRole)

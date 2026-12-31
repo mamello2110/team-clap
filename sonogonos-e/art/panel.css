@@ -6,6 +6,7 @@
 .xfce4-panel button { background: none; border: none; box-shadow: none; border-radius: 9px; padding: 0 6px; min-height: 0; min-width: 0; color: inherit; text-shadow: none; }
 .xfce4-panel button:hover { background-color: alpha(#12A67C, 0.15); }
 .xfce4-panel button:checked { background-color: alpha(#12A67C, 0.24); }
+.xfce4-panel label, .xfce4-panel label:backdrop, .xfce4-panel button:backdrop { color: #16211f; text-shadow: none; }
 .xfce4-panel separator { background: none; }
 /* 메뉴 */
 #whiskermenu-window { background-color: #ffffff; border: 1px solid #d3dcd8; }
@@ -37,3 +38,9 @@ headerbar button.titlebutton.close:hover { background: #E8554D; }
 .thunar .standard-view .view:selected, .thunar iconview:selected { background-color: alpha(#12A67C, 0.2); color: #16211f; border-radius: 10px; }
 textview text { background-color: #ffffff; }
 textview:backdrop text { background-color: #ffffff; }
+/* 바탕화면의 파일 이름 */
+XfdesktopIconView.view, XfdesktopIconView.view:backdrop { color: #16211f; text-shadow: none; -XfdesktopIconView-shadow-x-offset: 0; -XfdesktopIconView-shadow-y-offset: 0; -XfdesktopIconView-selected-shadow-x-offset: 0; -XfdesktopIconView-selected-shadow-y-offset: 0; }
+calendar { padding: 6px 8px; border: none; }
+calendar:selected { border-radius: 8px; }
+/* 로그인 화면의 위쪽 줄 */
+#panel_window, #panel_window * { text-shadow: none; -gtk-icon-shadow: none; }

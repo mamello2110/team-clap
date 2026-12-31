@@ -28,6 +28,8 @@ sed -i 's/\${distro_id}/Ubuntu/g' /etc/apt/apt.conf.d/50unattended-upgrades
         rm -rf $path; echo "path-exclude=$path"; case $path in *.*) ;; *) echo "path-exclude=$path/*" ;; esac
     done
 } > /etc/dpkg/dpkg.cfg.d/sonogon
+# xfdesktop은 설정에 없는 이름의 모니터를 만나면 이 파일을 배경으로 씀. 우리 배경이 나오게
+ln -sf ../../backgrounds/sonogon/mint-light.png /usr/share/xfce4/backdrops/xubuntu-wallpaper.png
 rm -f /usr/share/xsessions/{xubuntu,xfce,lightdm-xsession}.desktop /usr/share/wayland-sessions/xfce-wayland.desktop   # 우리 화면 하나만
 rm -f /usr/share/lightdm/lightdm.conf.d/60-xubuntu.conf /usr/share/lightdm/lightdm-gtk-greeter.conf.d/{01_ubuntu,30_xubuntu}.conf
 

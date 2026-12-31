@@ -46,6 +46,9 @@ def main():
     from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QPushButton, QVBoxLayout
     app = QApplication(sys.argv)
+    import style
+    style.dress(app)
+    app.setApplicationName('sonogon-lock')
     app.setWindowIcon(QIcon.fromTheme('sonogon-lock'))
     box = QDialog(windowTitle='암호')
     box.setFixedWidth(420)

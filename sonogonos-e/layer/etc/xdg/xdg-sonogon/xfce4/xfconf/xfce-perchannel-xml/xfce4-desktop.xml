@@ -92,7 +92,7 @@
       <property name="show-removable" type="bool" value="true"/>
       <property name="show-trash" type="bool" value="false"/>
     </property>
-    <property name="gravity" type="int" value="2"/>
+    <property name="gravity" type="int" value="0"/>
   </property>
   <property name="desktop-menu" type="empty">
     <property name="show" type="bool" value="false"/>

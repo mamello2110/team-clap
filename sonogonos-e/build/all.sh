@@ -28,6 +28,6 @@ sed -i '1,/^\xef\xbb\xbf\?SonogonOS /s/^\(\xef\xbb\xbf\)\?SonogonOS 설치/\1Son
 cp "$R/tmp/initrd.img" "$O/"
 [ "${3:-}" = layer ] && exit
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT           # 설치 프로그램: S의 것을 복사해 이름과 폴더만 바꿈
-cp -r "$L"/{windows,boot} "$T/"; cp "$E/layer/usr/lib/sonogon/release" "$T/version"; cp -r "$E/boot/." "$T/boot/"
+cp -r "$L"/{windows,boot} "$T/"; cp "$E/layer/usr/lib/sonogon/release" "$T/version"; rm -r "$T/boot/menu"; cp -r "$E/boot/." "$T/boot/"
 python3 "$E/windows/edition.py" "$T"; [ -e "$E/windows/logo.ico" ] && cp "$E/windows/logo.ico" "$T/windows/"
 "$T/windows/build.sh" "$O/sonogon.squashfs" "$O/initrd.img" "$O/SonogonOS-E.exe"

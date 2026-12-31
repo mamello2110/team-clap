@@ -85,4 +85,20 @@ edit(L + 'setup', ('#FF5A2C', '#12A67C'), ('#FF9A73', '#0B7D5C'), ('color: #140A
 class Done(Page):'''),
      ('for kind in (Welcome, Name, Network, Password, Look, Done):', "self.kinds = [Welcome, Name, Network, Password, Look] + [Bring] * os.path.exists('/run/sonogon/host/SonogonOS/data.img') + [Done]\n        for kind in self.kinds:"),
      ('if self.pages.count() == 6:', 'if self.pages.count() == len(self.kinds):'))
+# 작은 창과 마켓을 E의 모양으로 (style.py)
+for f, more in (('update', ''), ('reset', ''), ('market', ', False')):
+    text = open(root + L + f, encoding='utf-8').read()
+    text, n = re.subn(r'^( *)(app = QApplication\(.*\))$', rf'\1\2\n\1import style\n\1style.dress(app{more})', text, flags=re.M)
+    assert n == 1, f
+    # 창의 이름을 .desktop 파일과 같게 해야 독이 어느 앱의 창인지 알아봄
+    text, n = re.subn(r"setApplicationName\('[^']*'\)(\s+app\.setDesktopFileName\('([^']*)'\))", r"setApplicationName('\2')\1", text)
+    assert n == 1, f
+    open(root + L + f, 'w', encoding='utf-8').write(text)
+edit('usr/share/sonogon/market/Main.qml', *((a, b) for a, b in (
+    ('width: 1080; height: 720', 'width: Math.min(1080, Screen.desktopAvailableWidth - 40); height: Math.min(720, Screen.desktopAvailableHeight - 60)'),
+    ('color: "#1B1B1B" } GradientStop { position: 1; color: "#3A1C13"', 'color: "#15211E" } GradientStop { position: 1; color: "#123A2E"'),
+    ('"#C9400F" : area.hovered ? "#F05E30"', '"#0B7D5C" : area.hovered ? "#19B98B"'), ('text: "S"; color: win.side', 'text: "E"; color: win.side'), ('point: "#E85022"', 'point: "#12A67C"'),
+    ('"#121212" : "#F6F5F3"', '"#141D1B" : "#F4F7F6"'), ('"#191919"', '"#18221F"'), ('"#1E1E1E"', '"#1F2A27"'), ('"#292929" : "#F0EDEA"', '"#29403A" : "#EAF5F1"'),
+    ('"#2C2C2C" : "#E6E2DE"', '"#33413C" : "#D9E3DF"'), ('"#FF8258" : "#C43D12"', '"#5FD0AB" : "#0B7D5C"'), ('글자로 쓰는 주황', '글자로 쓰는 민트'),
+    ('[[300, "#5A2A1A"], [215, "#A83C1C"], [130, "#FF5B2E"]]', '[[300, "#14513F"], [215, "#0F7A5A"], [130, "#12A67C"]]'), ('color: "#FF8258"; font', 'color: "#8FDCC0"; font'))))
 P

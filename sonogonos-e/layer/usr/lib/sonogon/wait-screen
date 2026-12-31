@@ -1,0 +1,23 @@
+#!/bin/sh
+# 진짜 그래픽 드라이버가 준비될 때까지 잠깐(최대 15초) 기다림. 임시 화면(simpledrm)에서 로그인 화면이 먼저 켜지면,
+# 드라이버가 들어오면서 임시 화면이 사라질 때 로그인 화면이 꺼졌다가 다시 켜지기 때문
+ready() {
+    for c in /sys/class/drm/card[0-9]*; do
+        case $c in *-*) continue ;; esac
+        d=$(readlink "$c/device/driver") || continue
+        case $d in */simple-framebuffer|*/simpledrm) ;; *) return 0 ;; esac
+    done
+    return 1
+}
+# 맞는 드라이버가 있는 그래픽 카드인지. 없으면(또는 nomodeset) 기다리지 않음
+grep -qw nomodeset /proc/cmdline && exit 0
+want=
+for v in /sys/bus/pci/devices/*; do
+    case $(cat "$v/class" 2>/dev/null) in 0x03*) [ -n "$(modprobe -R "$(cat "$v/modalias")" 2>/dev/null)" ] && want=1 ;; esac
+done
+[ "$want" ] || exit 0
+i=0; while [ $i -lt 75 ] && ! ready; do sleep .2; i=$((i + 1)); done
+# 드라이버가 들어온 뒤에도 로그인 관리자(logind)가 새 화면을 알아챌 때까지
+udevadm settle --timeout=20
+i=0; while [ $i -lt 50 ] && [ "$(loginctl show-seat seat0 -P CanGraphical)" != yes ]; do sleep .1; i=$((i + 1)); done
+exit 0

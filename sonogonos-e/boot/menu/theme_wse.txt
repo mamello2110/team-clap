@@ -1,0 +1,27 @@
+# SonogonOS E: 전원을 켤 때 운영체제를 고르는 화면. 이 파일과 그림은 art/boot.py가 만듦
+title-text: ""
+desktop-color: "#000000"
+# 뒤에 적은 것이 아래에 깔림
++ image { left = 50%-250 top = 50%+147 file = "hint.png" }
++ progress_bar { id = "__timeout__" left = 50%-100 top = 50%+105 width = 160 height = 3 text = "" fg_color = "#FFFFFF" bg_color = "#3A3A3A" border_color = "#3A3A3A" show_text = false }
++ image { left = 50%-150 top = 50%-165 file = "name.png" }
++ image { left = 50%-145 top = 50%-91 file = "wse_text.png" }
++ image { left = 50%-155 top = 50%+77 width = 310 height = 272 file = "cover.png" }
++ image { left = 50%-155 top = 50%-315 width = 310 height = 224 file = "cover.png" }
++ boot_menu {
+  left = 50%-145
+  top = 50%-311
+  width = 292
+  height = 608
+  item_height = 4
+  item_padding = 0
+  item_spacing = 164
+  item_icon_space = 180
+  icon_width = 0
+  icon_height = 0
+  item_color = "#000000"
+  selected_item_color = "#000000"
+  selected_item_pixmap_style = "wse_pick_*.png"
+  scrollbar = false
+}
++ image { left = 50%-145 top = 50%-91 file = "wse_off.png" }

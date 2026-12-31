@@ -1,5 +1,6 @@
 """S의 설치 프로그램(sonogonos-linux/windows/setup.c)에서 이름, 폴더, 받을 파일만 바꿔 E의 것을 만듭니다.   edition.py <복사해 둔 폴더>
 고칠 곳을 못 찾으면 멈춥니다: S의 설치 프로그램이 바뀌었으면 여기도 봐야 합니다."""
+import os
 import re
 import sys
 
@@ -26,13 +27,16 @@ for a, b, n in (
     # 고르는 화면: 시작 설정은 S의 것보다 먼저 읽히는 자리에
     ('boot\\\\grub\\\\grub.cfg', 'boot\\\\grub\\\\x86_64-efi\\\\grub.cfg', None), ('L"EFI\\\\SonogonOS", L"boot", L"boot\\\\grub" };\n    for (int i = 0; i < 4; i++)', 'L"EFI\\\\SonogonOS-E", L"boot", L"boot\\\\grub", L"boot\\\\grub\\\\x86_64-efi" };\n    for (int i = 0; i < 5; i++)', 1),
     ('    swprintf(path, MAX_PATH, L"%lsboot\\\\grub", esp.root);             // 비어', '    swprintf(path, MAX_PATH, L"%lsboot\\\\grub\\\\x86_64-efi", esp.root);\n    RemoveDirectoryW(path);\n    swprintf(path, MAX_PATH, L"%lsboot\\\\grub", esp.root);             // 비어', 1),
-    ('L"sonogonos.png",', 'L"sonogonos.png", L"sonogons.png",', 1), ('"# SonogonOS";', '"# SonogonOS E";', 1), ('L"2.9.6"', f'L"{VERSION}"', 2),
+    ('"# SonogonOS";', '"# SonogonOS E";', 1), ('L"2.9.6"', f'L"{VERSION}"', 2),
     # 말
     ('SonogonOS.exe가', 'SonogonOS-E.exe가', 1),
     ('약 4.5 GB를 받습니다. 인터넷에 따라 10분에서 1시간쯤', '약 1.9 GB를 받습니다. 인터넷에 따라 5분에서 30분쯤', 1), ('Windows와 SonogonOS 가운데', 'Windows와 SonogonOS E 가운데', 2),
     ('memory.ullTotalPhys < 3400 * MB', 'memory.ullTotalPhys < 1800 * MB', 1), ('메모리(RAM)가 4GB 이상', '메모리(RAM)가 2GB 이상', 1),
 ):
     t = swap(t, a, b, n)
+menu = sorted(os.listdir(root + '/boot/menu'))              # 고르는 화면의 파일
+t, n = re.subn(r'MENU\[\] = \{.*?\};', lambda _: 'MENU[] = { ' + ', '.join(f'L"{m}"' for m in menu) + ' };', t, flags=re.S)
+assert n == 1
 # 남은 것은 화면에 나오는 말: "SonogonOS를" → "SonogonOS E를"
 lines = []
 for line in t.split('\n'):
@@ -45,7 +49,8 @@ assert not left, left
 open(p, 'w', encoding='utf-8').write(t)
 p = root + '/windows/setup.rc'
 t = open(p, encoding='utf-8').read()
-t = swap(t, 'MENU_SONOGONOS RCDATA "../boot/menu/sonogonos.png"', 'MENU_SONOGONOS RCDATA "../boot/menu/sonogonos.png"\nMENU_SONOGONS RCDATA "../boot/menu/sonogons.png"', 1)
+t = re.sub(r'MENU_\w+ RCDATA .*\n', '', t)
+t = swap(t, 'START RCDATA "../boot/grub-start.cfg"\n', 'START RCDATA "../boot/grub-start.cfg"\n' + ''.join(f'MENU_{m.split(".")[0].upper()} RCDATA "../boot/menu/{m}"\n' for m in menu), 1)
 t = swap(swap(t, '"SonogonOS 설치"', '"SonogonOS E 설치"', 1), '"SonogonOS.exe"', '"SonogonOS-E.exe"', 1)
 t = swap(t, '"ProductName", "SonogonOS"', '"ProductName", "SonogonOS E"', 1)
 t = t.replace('2.9.6', VERSION).replace('2,9,6,0', (VERSION.replace('.', ',') + ',0,0,0')[:7])

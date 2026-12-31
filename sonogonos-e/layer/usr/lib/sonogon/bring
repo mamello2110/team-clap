@@ -36,6 +36,9 @@ def main():
     from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QProgressBar, QPushButton, QVBoxLayout
     app = QApplication(sys.argv)
+    import style
+    style.dress(app)
+    app.setApplicationName('sonogon-bring')
     app.setWindowIcon(QIcon.fromTheme('sonogon-files'))
     box = QDialog(windowTitle='S에서 내 파일 가져오기')
     box.setFixedWidth(440)
