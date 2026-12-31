@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Remove Windows Programs
+Name[ko]=윈도우 프로그램 지우기
+Comment[ko]=와인으로 설치한 게임과 프로그램을 지우기
+Keywords=wine;uninstall;remove;와인;윈도우;제거;삭제;지우기;게임;
+Icon=edit-delete
+Exec=/usr/lib/sonogon/exe --remove
+Terminal=false
+Categories=System;

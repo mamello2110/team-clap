@@ -5,5 +5,8 @@
     <!-- 즐겨찾기가 저장된 이름. 예전 메뉴(kickoff)에서 옮겨 온 사람은 예전 이름을 그대로 씀 -->
     <entry name="favoritesClient" type="String"><default></default></entry>
     <entry name="favoritesReady" type="Bool"><default>false</default></entry>
+    <!-- 새로 설치된 앱 가운데 메뉴를 열어 이미 본 것. 작업 표시줄 단추의 빨간 점에만 씀. openedApps는 메뉴에서 이미 연 것 -->
+    <entry name="openedApps" type="StringList"><default></default></entry>
+    <entry name="seenApps" type="StringList"><default></default></entry>
   </group>
 </kcfg>

@@ -36,6 +36,11 @@ Item {
             else add(a.text, a.icon, () => home.start(model, row, a.actionId, a.actionArgument));
             any = true;
         }
+        if (/^wine-/.test(home.owner.bare(id))) {    // 와인이 만든 바로 가기
+            if (any) line();
+            add("프로그램 지우기…", "edit-delete", () => { home.close(); home.owner.removeWindowsApps(); });
+            any = true;
+        }
         if (any) m.open(x, y);
     }
 }

@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic as Basic
 import QtQuick.Layouts
 import org.kde.coreaddons as KCoreAddons
 import org.kde.kirigami as Kirigami
+import org.kde.kitemmodels as KItemModels
 import org.kde.plasma.plasmoid
 import org.kde.plasma.private.sessions
 
@@ -17,7 +18,10 @@ FocusScope {
     readonly property real gap: 16
     function shade(a) { return Qt.alpha(ink, a); }
 
-    property int chosen: -1                          // -1은 즐겨찾기, 나머지는 rootModel의 줄
+    property int chosen: -1                          // -1은 즐겨찾기, -2는 새로운 앱, 나머지는 rootModel의 줄
+    function isNew(model) { return owner.newIds.includes(owner.bare(model.favoriteId)); }
+    readonly property int newCount: owner.newIds.length
+    onNewCountChanged: if (newCount === 0 && chosen === -2) chosen = -1
     readonly property string query: (search.text + search.preeditText).trim()
     readonly property bool searching: query.length > 0
     readonly property var results: searching && owner.runnerModel.count > 0 ? owner.runnerModel.modelForRow(0) : null
@@ -31,7 +35,10 @@ FocusScope {
     Binding { target: full.owner.runnerModel; property: "query"; value: full.query }
 
     function close() { owner.expanded = false; }
-    function start(model, row, id = "", argument = null) { if (model && model.trigger(row, id, argument)) close(); }
+    function start(model, row, id = "", argument = null) {
+        const name = model && !id ? model.data(model.index(row, 0), model.KItemModels.KRoleNames.role("favoriteId")) : "";
+        if (model && model.trigger(row, id, argument)) { close(); owner.opened(name); }
+    }
     function leave(work) { close(); work(); }
 
     Connections {
@@ -198,6 +205,7 @@ FocusScope {
             visible: !full.searching
             spacing: 6
             Chip { row: -1; text: "즐겨찾기" }
+            Chip { row: -2; visible: full.newCount > 0; text: "새로운 앱 " + full.newCount; dot: true }
             ListView {
                 id: chips
                 Layout.fillWidth: true
@@ -229,6 +237,7 @@ FocusScope {
         component Chip: Basic.AbstractButton {
             id: chip
             property int row
+            property bool dot: false
             readonly property bool on: full.chosen === row
             implicitHeight: 36
             implicitWidth: name.implicitWidth + 28
@@ -241,8 +250,11 @@ FocusScope {
                 color: chip.on ? full.accent : full.shade(chip.hovered ? 0.12 : 0.06)
                 border { width: chip.visualFocus ? 2 : 0; color: chip.on ? full.ink : full.accent }
             }
+            Dot { visible: chip.dot; anchors { right: parent.right; top: parent.top } }
             contentItem: Text { id: name; text: chip.text; color: chip.on ? "#fff" : full.ink; font { pixelSize: 14; weight: chip.on ? Font.Bold : Font.Medium } horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         }
+
+        component Dot: Rectangle { width: 11; height: 11; radius: 5.5; color: "#FF2D2D"; border { width: 1.5; color: full.light ? "#fff" : "#222" } }
 
         // ------------------------------------------------------------ 앱
         Item {
@@ -259,8 +271,10 @@ FocusScope {
                 cellHeight: 108
                 boundsBehavior: Flickable.StopAtBounds
                 currentIndex: -1
-                model: full.chosen < 0 ? full.owner.rootModel.favoritesModel : full.owner.rootModel.modelForRow(full.chosen)
-                function launch(row) { if (row >= 0) full.start(model, row); }
+                model: full.chosen === -2 ? full.owner.newApps : full.chosen < 0 ? full.owner.rootModel.favoritesModel : full.owner.rootModel.modelForRow(full.chosen)
+                function launch(row) { if (row >= 0) { const at = real(row); full.start(at[0], at[1]); } }
+                // '새로운 앱'은 모든 앱에서 거른 목록이므로, 실행은 원래 목록의 줄로 함
+                function real(row) { return full.chosen === -2 ? [model.sourceModel, model.mapToSource(model.index(row, 0)).row] : [model, row]; }
                 Basic.ScrollBar.vertical: Bar { }
                 move: Transition { NumberAnimation { properties: "x,y"; duration: 180; easing.type: Easing.OutCubic } }
                 displaced: Transition { NumberAnimation { properties: "x,y"; duration: 180; easing.type: Easing.OutCubic } }
@@ -268,10 +282,11 @@ FocusScope {
                     id: tile
                     required property int index
                     required property var model
+                    readonly property bool fresh: full.isNew(model)
                     width: grid.cellWidth
                     height: grid.cellHeight
                     Accessible.role: Accessible.Button
-                    Accessible.name: model.display ?? ""
+                    Accessible.name: (model.display ?? "") + (fresh ? ", 새로운 앱" : "")
                     Accessible.onPressAction: grid.launch(index)
                     Rectangle {
                         anchors { fill: parent; margins: 3 }
@@ -288,7 +303,16 @@ FocusScope {
                         scale: area.pressed ? 0.9 : 1
                         Behavior on scale { NumberAnimation { duration: 110 } }
                     }
+                    Dot { visible: tile.fresh; x: picture.x + picture.width - 7; y: picture.y - 3 }
                     Text {
+                        anchors { top: title.bottom; horizontalCenter: parent.horizontalCenter }
+                        visible: tile.fresh
+                        text: "새로운 앱"
+                        color: full.warm
+                        font { pixelSize: 12; weight: Font.Bold }
+                    }
+                    Text {
+                        id: title
                         anchors { left: parent.left; right: parent.right; top: picture.bottom; topMargin: 6; leftMargin: 8; rightMargin: 8 }
                         text: tile.model.display ?? ""
                         textFormat: Text.PlainText
@@ -296,12 +320,12 @@ FocusScope {
                         font.pixelSize: 13
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
-                        maximumLineCount: 2
+                        maximumLineCount: tile.fresh ? 1 : 2
                         lineHeight: 0.95
                         elide: Text.ElideRight
                     }
                     // 끌어서 순서를 바꾸거나 작업 표시줄, 바탕화면에 놓기
-                    property bool favorite: full.chosen < 0
+                    property bool favorite: full.chosen === -1
                     Drag.dragType: Drag.Automatic
                     Drag.supportedActions: Qt.CopyAction | Qt.LinkAction
                     Drag.mimeData: ({ "text/uri-list": String(tile.model.url ?? "") + "\r\n" })
@@ -325,14 +349,14 @@ FocusScope {
                         anchors.fill: parent
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onClicked: event => event.button === Qt.RightButton ? options.show(tile, grid.model, tile.index, tile.model, event.x, event.y) : grid.launch(tile.index)
+                        onClicked: event => event.button === Qt.RightButton ? options.show(tile, ...grid.real(tile.index), tile.model, event.x, event.y) : grid.launch(tile.index)
                     }
                 }
             }
             Text {
                 anchors.centerIn: parent
                 visible: !full.searching && grid.count === 0
-                text: full.chosen < 0 ? "앱을 오른쪽 버튼으로 눌러 즐겨찾기에 넣어 보세요" : "앱이 없습니다"
+                text: full.chosen === -1 ? "앱을 오른쪽 버튼으로 눌러 즐겨찾기에 넣어 보세요" : "앱이 없습니다"
                 color: full.shade(0.65)
                 font.pixelSize: 14
             }
@@ -364,6 +388,7 @@ FocusScope {
                     id: found
                     required property int index
                     required property var model
+                    readonly property bool fresh: full.isNew(model)
                     width: list.width
                     height: 56
                     Accessible.role: Accessible.Button
@@ -375,8 +400,16 @@ FocusScope {
                         color: hover.pressed ? Qt.alpha(full.accent, 0.22) : found.ListView.isCurrentItem ? Qt.alpha(full.accent, 0.14) : hover.containsMouse ? full.shade(0.07) : "transparent"
                     }
                     Kirigami.Icon { id: small; x: 12; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; source: found.model.decoration }
+                    Row {
+                        id: badge
+                        anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                        visible: found.fresh
+                        spacing: 6
+                        Dot { anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: "새로운 앱"; color: full.warm; font { pixelSize: 13; weight: Font.Bold } }
+                    }
                     Column {
-                        anchors { left: small.right; leftMargin: 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        anchors { left: small.right; leftMargin: 12; right: found.fresh ? badge.left : parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         Text { width: parent.width; text: found.model.display ?? ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: full.ink; font { pixelSize: 15; weight: Font.Medium } }
                         Text { width: parent.width; visible: text.length > 0; text: found.model.description ?? ""; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: full.shade(0.65); font.pixelSize: 12 }
                     }
