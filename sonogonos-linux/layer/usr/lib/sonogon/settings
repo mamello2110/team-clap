@@ -588,7 +588,7 @@ class System(Page):
 
 class Window(QWidget):
     PAGES = [('connect', '연결', 'network-wireless', '와이파이 인터넷 블루투스 이어폰 네트워크 랜'), ('display', '화면', 'video-display', '밝기 해상도 글자 크기 모니터'),
-             ('sound', '소리', 'audio-volume-high', '음량 볼륨 스피커 마이크 이어폰'), ('look', '꾸미기', 'preferences-desktop-theme-global', '배경화면 테마 다크 어두운 밝은 모드 작업 표시줄 위젯'),
+             ('sound', '소리', 'audio-volume-high', '음량 볼륨 스피커 마이크 이어폰'), ('look', '꾸미기', 'preferences-desktop-theme-global', '배경화면 잠금화면 시계 테마 다크 어두운 밝은 모드 작업 표시줄 위젯'),
              ('input', '키보드와 마우스', 'input-keyboard', '입력'), ('apps', '앱과 알림', 'preferences-desktop-default-applications', '프로그램'),
              ('windows', '창과 바탕 화면', 'preferences-system-windows', '효과'), ('lock', '잠금과 암호', 'preferences-desktop-user-password', '비밀번호 자동 잠금 보안'),
              ('update', '소프트웨어 업데이트', 'system-software-update', '새 버전'), ('system', '시스템', 'computer', '정보 메모리 저장 공간 이름 초기화 라이선스')]
@@ -728,6 +728,7 @@ class Window(QWidget):
             w = QTabWidget()
             w.setDocumentMode(True)
             w.addTab(looks.Wallpaper(), '배경화면')
+            w.addTab(tool('lock-look').LockLook(), '잠금화면')
             for name, kind in (('밝은/어두운 모드', looks.Mode), ('작업 표시줄', looks.Taskbar), ('위젯', looks.Widgets)):
                 w.addTab(kind(), name)
             more = Page()
@@ -744,12 +745,27 @@ class Window(QWidget):
             page = Page()
             page.add(card)
             if key == 'lock':
+                card = Card()
+                row = QHBoxLayout()
+                row.addWidget(QLabel('잠금화면의 배경, 시계, 위젯 바꾸기'), 1)
+                b = QPushButton('잠금화면 꾸미기')
+                b.setMinimumHeight(38)
+                b.clicked.connect(self.lock_look)
+                row.addWidget(b)
+                card.box.addLayout(row)
+                page.add(card)
                 page.add(more_card(key))
             page.load = inner.load if key == 'lock' else (lambda: None)
             return self.scroll(page), page
         page = {'connect': Connect, 'display': lambda: Display(None), 'sound': Sound, 'system': System}.get(key, Page)()
         page.add(more_card(key))
         return self.scroll(page), page
+
+    def lock_look(self):
+        at = self.keys.index('look')
+        self.go(at)
+        if self.page == at:
+            self.stack.widget(at).setCurrentIndex(1)
 
     def scroll(self, page):
         page.box.addStretch()

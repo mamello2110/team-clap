@@ -1,4 +1,4 @@
-// SonogonOS 잠금 화면: 배경화면 위에 왼쪽 위 시계, 오른쪽 위젯. 누르면 둘 다 사라지고 배경이 흐려지며 가운데에 암호 칸이 나옴.
+// SonogonOS 잠금 화면: 배경화면 위에 시계와 위젯('설정 → 꾸미기 → 잠금화면'에서 고름). 누르면 둘 다 사라지고 배경이 흐려지며 가운데에 암호 칸이 나옴.
 // 암호를 정하지 않은 컴퓨터에서는 누르면 바로 열립니다.
 // 암호 확인은 원래의 kscreenlocker가 합니다(authenticator). 이 파일을 읽지 못하면 kscreenlocker의 기본 화면이 대신 나옵니다.
 import QtQuick
@@ -78,16 +78,17 @@ Item {
     Timer { interval: 30000; running: ui.open && !ui.waiting; repeat: true; onTriggered: if (!box.text.length) ui.hide() }
 
     readonly property real edge: Math.round(44 * unit)
-    readonly property real side: Math.round(Math.max(270, Math.min(360, width * 0.24)))       // 오른쪽 칸의 너비
+    readonly property real dim: face.item?.options.dim ?? 0                                  // 고른 만큼 배경을 어둡게, 흐리게
+    readonly property bool soft: face.item?.options.blur ?? false
 
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software      // 그래픽 가속이 없으면 흐림 효과 대신 더 어둡게
 
-    // 배경화면은 그대로 두고, 암호 칸이 나올 때만 흐리고 어둡게
+    // 암호 칸이 나올 때는 배경을 흐리고 어둡게
     MultiEffect {
         anchors.fill: parent
         source: wallpaper
         visible: !ui.software && opacity > 0
-        opacity: ui.card ? 1 : 0
+        opacity: ui.card || ui.soft ? 1 : 0
         blurEnabled: true
         blurMax: 64
         blur: 1
@@ -97,11 +98,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "#000"
-        opacity: ui.card ? (ui.software ? 0.75 : 0.35) : 0
+        opacity: ui.card ? Math.max(ui.dim, ui.software ? 0.75 : 0.35) : ui.dim
         Behavior on opacity { NumberAnimation { duration: ui.ms(380) } }
     }
 
-    // ---------------------------------------------------------------- 시계
+    // ---------------------------------------------------------------- 누르거나 글자를 치면 암호 칸이 나옴
 
     FocusScope {
         id: front
@@ -119,68 +120,29 @@ Item {
             onClicked: ui.open ? ui.hide() : ui.show()
             onWheel: ui.show()
         }
-
-        Column {
-            x: ui.edge - (ui.ready ? 0 : 90 * ui.unit)
-            y: ui.edge * 0.7 - (ui.open || ui.leaving ? 90 * ui.unit : 0)
-            opacity: ui.resting ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: ui.ms(ui.resting ? 500 : 200) } }
-            Behavior on x { NumberAnimation { duration: ui.ms(800); easing.type: Easing.OutCubic } }
-            Behavior on y { NumberAnimation { duration: ui.ms(380); easing.type: Easing.OutCubic } }
-            Row {
-                Text {
-                    id: hours
-                    text: ui.now.getHours() % 12 || 12
-                    color: "#fff"
-                    font.pixelSize: Math.round(150 * ui.unit)
-                    font.weight: Font.Bold
-                    font.letterSpacing: -3 * ui.unit
-                    lineHeight: 0.8
-                }
-                Item { width: hours.font.pixelSize * 0.14; height: 1 }
-                Text {
-                    text: String(ui.now.getMinutes()).padStart(2, "0")
-                    color: "#FF5B2E"
-                    font: hours.font
-                    lineHeight: 0.8
-                }
-            }
-            Text {
-                text: ui.now.toLocaleDateString(Qt.locale("ko_KR"), "M월 d일 dddd")
-                color: "#fff"
-                font.pixelSize: Math.round(30 * ui.unit)
-                font.weight: Font.Medium
-            }
-        }
     }
 
-    // ---------------------------------------------------------------- 오른쪽 위젯. 하나를 읽지 못해도 나머지는 그대로 나옴
-
-    Column {
-        x: ui.width - width - ui.edge
-        y: ui.edge
-        width: ui.side
-        spacing: 12
-        Repeater {
-            model: ["SonogonCalendar.qml", "SonogonSystem.qml", "SonogonMusic.qml"]
-            Rectangle {
-                id: tile
-                required property string modelData
-                required property int index
-                opacity: ui.resting ? 1 : 0
-                transform: Translate {
-                    x: ui.resting ? 0 : 120 * ui.unit
-                    Behavior on x { SequentialAnimation { PauseAnimation { duration: ui.ms(tile.index * 90) } NumberAnimation { duration: ui.ms(ui.resting ? 700 : 300); easing.type: Easing.OutCubic } } }
-                }
-                Behavior on opacity { SequentialAnimation { PauseAnimation { duration: ui.ms(tile.index * 90) } NumberAnimation { duration: ui.ms(ui.resting ? 500 : 180) } } }
-                width: ui.side
-                height: content.item ? content.item.implicitHeight + 32 : 0
-                visible: content.status === Loader.Ready && content.item.shown
-                radius: 16
-                color: "#d91a1a1a"
-                Loader { id: content; anchors { fill: parent; margins: 16 } source: modelData }
-            }
+    // 시계와 위젯(SonogonFace.qml). 읽지 못하면 간단한 시계만 나오고, 잠금은 그대로 풀 수 있음
+    Loader { id: chosen; source: "SonogonOptions.qml" }
+    Loader {
+        id: face
+        anchors.fill: parent
+        source: "SonogonFace.qml"
+        onLoaded: {
+            item.text = Qt.binding(() => chosen.item?.face ?? "");
+            item.unit = Qt.binding(() => ui.unit);
+            item.ready = Qt.binding(() => ui.ready);
+            item.resting = Qt.binding(() => ui.resting);
+            item.gone = Qt.binding(() => ui.open || ui.leaving);
+            item.still = ui.ms(1) === 0;
         }
+    }
+    Text {
+        visible: face.status === Loader.Error && ui.resting
+        x: ui.edge; y: ui.edge
+        text: Qt.formatTime(ui.now, "h:mm")
+        color: "#fff"
+        font { pixelSize: 120; weight: Font.Bold }
     }
 
     // ---------------------------------------------------------------- 암호

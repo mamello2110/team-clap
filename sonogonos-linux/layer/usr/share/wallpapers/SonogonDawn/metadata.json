@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "SonogonDawn",
+    "Name": "새벽 바다",
+    "License": "CC0-1.0",
+    "Authors": [
+      {
+        "Name": "SonogonOS"
+      }
+    ]
+  }
+}

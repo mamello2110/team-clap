@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "SonogonOrbit",
+    "Name": "궤도",
+    "License": "CC0-1.0",
+    "Authors": [
+      {
+        "Name": "SonogonOS"
+      }
+    ]
+  }
+}

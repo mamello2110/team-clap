@@ -81,15 +81,44 @@ class Choice(QWidget):
 
 # ---------------------------------------------------------------- 배경화면
 
+def lock_look():
+    import importlib.machinery
+    import importlib.util
+    loader = importlib.machinery.SourceFileLoader('lock_look', '/usr/lib/sonogon/lock-look')
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader('lock_look', loader))
+    loader.exec_module(module)
+    return module
+
+
 def set_wallpaper(plugin, key, value):
     shell(f'''for (const d of desktops()) {{
         d.wallpaperPlugin = {json.dumps(plugin)};
         d.currentConfigGroup = ['Wallpaper', {json.dumps(plugin)}, 'General'];
         d.writeConfig({json.dumps(key)}, {json.dumps(value)});
     }}''')
+    try:                                                 # 잠금 화면을 '바탕화면과 같게'로 해 두었으면 함께 바꿈
+        lock = lock_look()
+        if lock.load()['follow']:
+            lock.set_background(plugin, value)
+    except Exception as e:
+        print('꾸미기: 잠금 화면 배경을 함께 바꾸지 못함:', e, file=sys.stderr)
+
+
+def wall_name(folder):
+    """배경화면의 이름 (metadata.json에 적힌 한국어 이름, 없으면 이름, 없으면 폴더 이름)"""
+    try:
+        with open(folder + '/metadata.json', encoding='utf-8') as f:
+            info = json.load(f)['KPlugin']
+        return info.get('Name[ko]') or info.get('Name') or os.path.basename(folder)
+    except (OSError, ValueError, KeyError):
+        return os.path.basename(folder)
 
 
 class Wallpaper(QWidget):
+    def choose(self, plugin, key, value):
+        """고른 배경을 적용. 잠금 화면(lock-look)은 이것만 바꿔서 씀"""
+        attempt(lambda: set_wallpaper(plugin, key, value))
+
     def __init__(self):
         super().__init__()
         box = QVBoxLayout(self)
@@ -99,7 +128,7 @@ class Wallpaper(QWidget):
         self.list.setMovement(QListWidget.Movement.Static)
         self.list.setIconSize(QSize(176, 104))
         self.list.setGridSize(QSize(194, 136))
-        self.list.itemClicked.connect(lambda i: attempt(lambda: set_wallpaper('org.kde.image', 'Image', 'file://' + i.data(Qt.ItemDataRole.UserRole))))
+        self.list.itemClicked.connect(lambda i: self.choose('org.kde.image', 'Image', 'file://' + i.data(Qt.ItemDataRole.UserRole)))
         box.addWidget(self.list, 1)
         row = QHBoxLayout()
         for text, icon, slot in (('내 사진 고르기…', 'folder-pictures', self.pick), ('한 가지 색으로…', 'color-picker', self.color)):
@@ -108,7 +137,7 @@ class Wallpaper(QWidget):
             b.clicked.connect(slot)
             row.addWidget(b)
         box.addLayout(row)
-        folders = sorted(glob.glob('/usr/share/wallpapers/*/metadata.json'), key=lambda p: (os.path.dirname(p) != DEFAULT_WALLPAPER, p))
+        folders = sorted(glob.glob('/usr/share/wallpapers/*/metadata.json'), key=lambda p: (os.path.dirname(p) != DEFAULT_WALLPAPER, '/Sonogon' not in p, p))          # 우리 것 먼저
         self.todo = [os.path.dirname(p) for p in folders]
         self.timer = QTimer(self, interval=0, timeout=self.load_next)          # 창을 먼저 띄우고 그림은 하나씩 읽음
         self.timer.start()
@@ -125,7 +154,7 @@ class Wallpaper(QWidget):
                 reader.setScaledSize(size.scaled(176, 104, Qt.AspectRatioMode.KeepAspectRatioByExpanding))
             picture = QPixmap.fromImage(reader.read())
             if not picture.isNull():
-                item = QListWidgetItem(QIcon(picture.copy((picture.width() - 176) // 2, (picture.height() - 104) // 2, 176, 104)), os.path.basename(folder))
+                item = QListWidgetItem(QIcon(picture.copy((picture.width() - 176) // 2, (picture.height() - 104) // 2, 176, 104)), wall_name(folder))
                 item.setData(Qt.ItemDataRole.UserRole, folder + '/')
                 self.list.addItem(item)
 
@@ -133,12 +162,12 @@ class Wallpaper(QWidget):
         start = os.path.expanduser('~/사진')
         path, _ = QFileDialog.getOpenFileName(self, '배경으로 쓸 사진', start if os.path.isdir(start) else '', '사진 (*.jpg *.jpeg *.png *.webp *.bmp *.avif)')
         if path:
-            attempt(lambda: set_wallpaper('org.kde.image', 'Image', 'file://' + path))
+            self.choose('org.kde.image', 'Image', 'file://' + path)
 
     def color(self):
         c = QColorDialog.getColor(QColor('#E85022'), self, '배경 색')
         if c.isValid():
-            attempt(lambda: set_wallpaper('org.kde.color', 'Color', f'{c.red()},{c.green()},{c.blue()}'))
+            self.choose('org.kde.color', 'Color', f'{c.red()},{c.green()},{c.blue()}')
 
 
 # ---------------------------------------------------------------- 밝은 모드와 어두운 모드
@@ -311,7 +340,7 @@ class Window(QWidget):
         tabs = QTabWidget()
         self.mode, self.taskbar, self.widgets = Mode(), Taskbar(), Widgets()
         for page, icon, name in ((Wallpaper(), 'preferences-desktop-wallpaper', '배경화면'), (self.mode, 'weather-clear-night', '밝은/어두운 모드'),
-                                 (self.taskbar, 'preferences-desktop-taskbar', '작업 표시줄'), (self.widgets, 'preferences-desktop-plasma', '위젯')):
+                                 (self.taskbar, 'preferences-desktop-taskbar', '작업 표시줄'), (self.widgets, 'preferences-desktop-plasma', '위젯'), (lock_look().LockLook(), 'system-lock-screen', '잠금화면')):
             tabs.addTab(page, QIcon.fromTheme(icon), name)
         tabs.currentChanged.connect(lambda _: (self.taskbar.read(), self.widgets.read()))
         box.addWidget(tabs)
@@ -336,6 +365,7 @@ class Window(QWidget):
 
 
 if __name__ == '__main__':
+    os.environ.setdefault('QT_QUICK_CONTROLS_STYLE', 'org.kde.desktop')
     app = QApplication(sys.argv)
     app.setApplicationName('꾸미기')
     app.setDesktopFileName('sonogon-customize')

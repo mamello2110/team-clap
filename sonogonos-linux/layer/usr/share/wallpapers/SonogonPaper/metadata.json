@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "SonogonPaper",
+    "Name": "종이 물결",
+    "License": "CC0-1.0",
+    "Authors": [
+      {
+        "Name": "SonogonOS"
+      }
+    ]
+  }
+}

@@ -234,6 +234,9 @@ def understand(text):
         if 0 < seconds <= 86400:
             return (lambda: timer(seconds, ' '.join(n + u for n, u in parts))), None
 
+    if has(r'잠금 ?화면') and has(r'배경|시계|위젯|사진|꾸미|꾸며|바꿔|바꾸|변경') and not has(r'암호|비밀번호|비번'):
+        return (lambda: start('잠금화면 꾸미기', '/usr/lib/sonogon/customize', '4')), None
+
     if has(r'위젯'):
         if has(r'추가|넣어|달아|띄워|놓아|만들어'):
             for name, plugin, _, w, h in look.WIDGETS:
