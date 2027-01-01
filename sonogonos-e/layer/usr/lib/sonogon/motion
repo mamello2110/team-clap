@@ -1,18 +1,157 @@
-#!/bin/sh
-# 창이 열리고 닫히고 작아질 때의 움직임(picom).   motion [toggle|run]
-# 시험 기능: 켜도 로그아웃하거나 다시 켤 때까지만. 1.1에서 늘 켜 두었더니 실제 노트북에서 화면이 새로 그려지지 않고 멈췄음
-xfwm() { xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s "$1"; }
-case ${1:-} in
-toggle)
-    if pgrep -u "$(id -u)" -x picom >/dev/null; then
-        pkill -u "$(id -u)" -x picom; sleep 0.3; xfwm true
-        exec notify-send -i sonogon-motion '창 움직임' '창 움직임을 껐습니다.'
-    fi
-    setsid -f "$0" run >/dev/null 2>&1
-    exec notify-send -i sonogon-motion '창 움직임' '창 움직임을 켰습니다. 시험 기능이라 화면이 멈추면 컴퓨터를 다시 켜 주세요.' ;;
-run)
-    xfwm false; sleep 0.2
-    picom --config /usr/share/sonogon/picom.conf
-    [ $? = 143 ] || xfwm true ;;                     # 스스로 죽었을 때 (143: 위의 toggle이나 로그아웃이 끈 것)
-*) xfwm true ;;                                      # 로그인할 때: Xfce의 원래 화면 합성으로
-esac
+#!/usr/bin/python3 -IS
+"""창이 열리고 닫히고 작아질 때의 움직임(picom).   motion [toggle]
+1.1에서 실제 노트북의 화면이 새로 그려지지 않고 멈춘 적이 있어서, 화면 구석의 점 하나를 바꿔 보며 정말 그려지는지 계속 확인함.
+멈췄으면 picom을 끄고 Xfce의 원래 화면 합성으로 돌아감. 강제로 꺼진 적이 있으면(state가 running으로 남음) 다음에는 켜지 않음"""
+import ctypes as C
+import os
+import signal
+import subprocess
+import sys
+import time
+
+STATE = os.path.expanduser('~/.config/SonogonOS/motion-state')       # off: 꺼 둠, running: 쓰는 중, 없음: 켬
+PID = os.environ['XDG_RUNTIME_DIR'] + '/sonogon-motion.pid'
+ALL = 0xffffffffffffffff
+
+
+def state(word=None):
+    try:
+        if word is None:
+            with open(STATE) as f:
+                return f.read().strip()
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        with open(STATE, 'w') as f:
+            f.write(word)
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError:
+        return ''
+
+
+def clear(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def xfwm(on):
+    subprocess.run(['xfconf-query', '-c', 'xfwm4', '-p', '/general/use_compositing', '-n', '-t', 'bool', '-s', 'true' if on else 'false'])
+
+
+def say(text):
+    subprocess.run(['notify-send', '-i', 'sonogon-motion', '창 움직임', text])
+
+
+class Dot:
+    """화면 오른쪽 아래의 점 하나. 색을 거의 같은 두 회색으로 바꿔 보고, 화면에 나온 색도 바뀌었는지 봄"""
+    def __init__(self, over):
+        x = self.x = C.CDLL('libX11.so.6')
+        P, L, I = C.c_void_p, C.c_ulong, C.c_int
+        for name, back, args in (('XOpenDisplay', P, [P]), ('XDefaultRootWindow', L, [P]), ('XCreateWindow', L, [P, L, I, I, C.c_uint, C.c_uint, C.c_uint, I, C.c_uint, P, L, P]),
+                                 ('XGetImage', P, [P, L, I, I, C.c_uint, C.c_uint, L, I]), ('XGetPixel', L, [P, I, I]), ('XDestroyImage', I, [P]), ('XSetWindowBackground', I, [P, L, L]),
+                                 ('XClearWindow', I, [P, L]), ('XMapRaised', I, [P, L]), ('XMoveWindow', I, [P, L, I, I]), ('XSync', I, [P, I]), ('XStoreName', I, [P, L, C.c_char_p]),
+                                 ('XDisplayWidth', I, [P, I]), ('XDisplayHeight', I, [P, I]), ('XGetGeometry', I, [P, L] + [P] * 7)):
+            f = getattr(x, name)
+            f.restype, f.argtypes = back, args
+        self.quiet = C.CFUNCTYPE(I, P, P)(lambda d, e: 0)            # 화면 크기가 바뀌는 순간의 오류로 죽지 않게
+        x.XSetErrorHandler(self.quiet)
+        self.gone = C.CFUNCTYPE(I, P)(lambda d: over())              # 컴퓨터를 끄거나 로그아웃해서 화면이 먼저 닫힘
+        x.XSetIOErrorHandler(self.gone)
+        self.d = x.XOpenDisplay(None)
+        self.root = x.XDefaultRootWindow(self.d)
+        values = (C.c_ulong * 16)()                                  # XSetWindowAttributes: override_redirect는 88바이트째
+        C.cast(C.byref(values, 88), C.POINTER(I))[0] = 1
+        self.w = x.XCreateWindow(self.d, self.root, 0, 0, 1, 1, 0, 0, 0, None, 1 << 9, values)
+        x.XStoreName(self.d, self.w, b'sonogon-motion-check')
+
+    def size(self):
+        r, n = C.c_ulong(), [C.c_int() for _ in range(6)]
+        self.x.XGetGeometry(self.d, self.root, C.byref(r), *map(C.byref, n))
+        return n[2].value, n[3].value
+
+    def seen(self, color):
+        w, h = self.size()
+        self.x.XMoveWindow(self.d, self.w, w - 1, h - 1)
+        self.x.XSetWindowBackground(self.d, self.w, color)
+        self.x.XMapRaised(self.d, self.w)
+        self.x.XClearWindow(self.d, self.w)
+        self.x.XSync(self.d, 0)
+        time.sleep(0.5)
+        i = self.x.XGetImage(self.d, self.root, w - 1, h - 1, 1, 1, ALL, 2)
+        if not i:
+            return None
+        pixel = self.x.XGetPixel(i, 0, 0) & 0xffffff
+        self.x.XDestroyImage(i)
+        return pixel
+
+    def alive(self):
+        a, b = self.seen(0x808080), self.seen(0x7c7c7c)
+        return a is None or b is None or a != b
+
+
+def locked():
+    return subprocess.run(['pgrep', '-u', str(os.getuid()), '-x', 'xsecurelock'], stdout=subprocess.DEVNULL).returncode == 0
+
+
+def run():
+    def bye(*_):                                                     # 로그아웃, 끄기, toggle
+        clear(STATE)
+        clear(PID)
+        picom.kill()
+        os._exit(0)
+
+    with open(PID, 'w') as f:
+        f.write(str(os.getpid()))
+    state('running')
+    xfwm(False)
+    time.sleep(0.3)
+    picom = subprocess.Popen(['picom', '--config', '/usr/share/sonogon/picom.conf'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    signal.signal(signal.SIGTERM, bye)
+    signal.signal(signal.SIGHUP, bye)
+    dot, bad = Dot(bye), 0
+    time.sleep(3)
+    while picom.poll() is None and bad < 4:                          # 잠금 화면은 점을 가리므로 그때는 보지 않음
+        bad = bad + 1 if not locked() and not dot.alive() and not locked() else 0
+        time.sleep(0.5 if bad else 3)
+    time.sleep(1)                                                    # 로그아웃하는 중이면 여기서 끝남
+    picom.kill()
+    xfwm(True)
+    clear(PID)
+    if bad < 4:                                                      # 멈춘 것이 아니라 picom이 끝남: 다음에 켤 때 다시 해 봄
+        clear(STATE)
+        return
+    state('off')
+    say('화면이 멈춰서 창 움직임을 껐습니다. 설정의 창 움직임에서 다시 켤 수 있습니다.')
+
+
+def running():
+    try:
+        with open(PID) as f:
+            pid = int(f.read())
+        with open(f'/proc/{pid}/cmdline') as f:
+            return pid if 'sonogon/motion' in f.read() else 0
+    except (OSError, ValueError):
+        return 0
+
+
+if sys.argv[1:] == ['toggle']:
+    if running():
+        os.kill(running(), signal.SIGTERM)
+        time.sleep(0.5)
+        xfwm(True)
+        state('off')
+        say('창 움직임을 껐습니다. 더 가벼워집니다.')
+    else:
+        clear(STATE)
+        subprocess.Popen([sys.argv[0]], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        say('창 움직임을 켰습니다.')
+elif state() == 'running' and not running():
+    xfwm(True)
+    state('off')
+    time.sleep(8)
+    say('지난번에 컴퓨터가 갑자기 꺼져서 창 움직임을 꺼 두었습니다. 설정에서 다시 켤 수 있습니다.')
+elif state() == 'off':
+    xfwm(True)
+elif not running():
+    run()

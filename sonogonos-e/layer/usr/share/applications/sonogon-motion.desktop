@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=창 움직임 켜기 / 끄기
-Name[ko]=창 움직임 (시험 기능)
-Comment[ko]=창이 열리고 작아질 때의 움직임. 컴퓨터를 다시 켜면 꺼집니다
+Name[ko]=창 움직임 켜기 / 끄기
+Comment[ko]=창이 열리고 작아질 때의 움직임. 컴퓨터가 느리면 끄세요
 Icon=sonogon-motion
 Exec=/usr/lib/sonogon/motion toggle
 Terminal=false
