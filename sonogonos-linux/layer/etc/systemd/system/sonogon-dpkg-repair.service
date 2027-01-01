@@ -1,11 +1,11 @@
 [Unit]
 Description=끄는 바람에 도중에 끊긴 프로그램 설치를 마무리
-ConditionDirectoryNotEmpty=/var/lib/dpkg/updates
 Before=sonogon-wine.service sonogon-chrome-update.service
 
 [Service]
 Type=oneshot
 Environment=DEBIAN_FRONTEND=noninteractive
+ExecCondition=/bin/sh -c '[ -n "$$(ls -A /var/lib/dpkg/updates; dpkg --audit)" ]'
 ExecStart=/usr/bin/dpkg --configure -a --force-confold
 Nice=10
 TimeoutStartSec=10min

@@ -9,6 +9,10 @@ import subprocess
 import sys
 import time
 
+sys.dont_write_bytecode = True
+sys.path.append('/usr/lib/sonogon')
+import signed_info
+
 DATA = '/run/sonogon/data'
 VARS = '/sys/firmware/efi/efivars/%s-8be4df61-93ca-11d2-aa0d-00e098032b8c'
 
@@ -45,7 +49,7 @@ def main():
         f.flush()
         os.fsync(f.fileno())
     boot_here_again()
-    return 1 if subprocess.run(['/usr/bin/systemctl', 'reboot']).returncode else 0
+    return 1 if signed_info.reboot() else 0
 
 
 if __name__ == '__main__':

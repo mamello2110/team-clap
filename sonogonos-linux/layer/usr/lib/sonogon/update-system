@@ -120,7 +120,7 @@ def restart():
                 f.write(b'\x07\0\0\0' + now)
     except OSError:
         pass
-    return subprocess.run(['/usr/bin/systemctl', 'reboot']).returncode
+    return signed_info.reboot()
 
 
 def windows():
@@ -136,7 +136,7 @@ def windows():
             break
     except OSError:
         pass
-    return subprocess.run(['/usr/bin/systemctl', 'reboot']).returncode
+    return signed_info.reboot()
 
 
 def main():

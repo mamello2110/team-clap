@@ -41,3 +41,15 @@ def read(raw, keys=KEYS):
     if not verify(text, signature, keys):
         raise NotOurs('서명이 맞지 않음')
     return json.loads(text)
+
+
+def reboot():
+    """다시 시작. 프로그램이 설치되는 중이면 systemd가 거절하므로 끝나기를 1분까지 기다리고, 그래도면 그냥 다시 시작
+    (끊긴 설치는 다음에 켤 때 sonogon-dpkg-repair가 마무리)"""
+    import time
+    end = time.monotonic() + 60
+    while time.monotonic() < end:
+        if subprocess.run(['/usr/bin/systemctl', 'reboot'], stderr=subprocess.DEVNULL).returncode == 0:
+            return 0
+        time.sleep(2)
+    return subprocess.run(['/usr/bin/systemctl', 'reboot', '--check-inhibitors=no']).returncode
