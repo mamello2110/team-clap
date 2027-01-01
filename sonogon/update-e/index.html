@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>SonogonOS E 업데이트</title>
-<meta name="description" content="가벼운 SonogonOS E의 새 버전과 바뀐 점을 보고 설치 파일을 내려받는 곳입니다.">
+<meta name="description" content="SonogonOS E는 지금 배포를 잠시 멈췄습니다. 새 버전을 준비하고 있습니다.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
@@ -58,20 +58,15 @@ footer a{color:#fff}footer p+p{margin-top:12px}footer p{max-width:62em}
 <main id="top">
 <section class="hero"><div class="in">
   <div>
-    <h1>SonogonOS <span style="white-space:nowrap">E <span id="now">업데이트</span></span></h1>
-    <p id="lead">가볍게 쓰는 SonogonOS E의 새 버전과 바뀐 점을 모아 둔 곳입니다.</p>
-    <a class="btn" href="../download/SonogonOS-E.zip">설치 파일 받기</a>
-    <p class="small">ZIP 약 93MB · 윈도우 10, 11 64비트 · 메모리 2GB, 빈 공간 11GB 이상 · 시험판</p>
+    <h1>잠시 배포를 멈췄습니다</h1>
+    <p>SonogonOS E를 새로 만들고 있습니다. 준비되면 이곳에서 다시 받을 수 있습니다.</p>
   </div>
   <img src="lock.webp" width="1280" height="800" alt="SonogonOS E의 어두운 잠금 화면. 왼쪽 위에 큰 시계, 오른쪽에 달력과 컴퓨터 상태가 있고 배경은 민트색 물결이다">
 </div></section>
 
 <section class="how"><div class="in">
-  <h2>업데이트하는 방법</h2>
-  <div class="two">
-    <div><h3>이미 E를 쓰고 있다면</h3><p>새 버전이 나오면 알림이 뜹니다. ‘업데이트하기’를 누르고 다시 시작하면 끝입니다. 바로 확인하려면 메뉴에서 ‘소프트웨어 업데이트’를 여세요.</p></div>
-    <div><h3>처음 설치하거나 E가 켜지지 않는다면</h3><p>윈도우에서 위의 설치 파일을 받아 압축을 풀고 <b>SonogonOS-E.exe</b>를 실행하세요. 이미 설치한 E는 고쳐 주고, 저장한 파일은 그대로 둡니다. 시험판이니 중요한 파일은 먼저 백업하세요.</p></div>
-  </div>
+  <h2>이미 E를 쓰고 있다면</h2>
+  <p style="margin-top:16px;max-width:44em;color:var(--soft)">그대로 써도 됩니다. 마지막 버전까지는 메뉴의 ‘소프트웨어 업데이트’에서 받을 수 있습니다.</p>
 </div></section>
 
 <section class="list"><div class="in">
@@ -90,8 +85,6 @@ footer a{color:#fff}footer p+p{margin-top:12px}footer p{max-width:62em}
   const list = document.getElementById('versions');
   const make = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
   fetch('history.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject()).then(all => {
-    document.getElementById('now').textContent = all[0].version;
-    document.getElementById('lead').textContent = all[0].notes[0];
     list.replaceChildren(...all.map(v => {
       const row = document.createElement('div'), left = document.createElement('div'), ul = document.createElement('ul');
       const time = make('time', new Date(v.date + 'T00:00').toLocaleDateString('ko-KR', {dateStyle: 'long'}));
