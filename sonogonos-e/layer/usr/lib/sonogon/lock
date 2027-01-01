@@ -1,0 +1,17 @@
+#!/bin/sh
+# 화면을 잠금.   lock [start|idle]   start: 컴퓨터를 켠 직후, idle: 한동안 쓰지 않았거나 절전에 들어갈 때(xss-lock)
+# 잠그는 일과 암호 확인은 xsecurelock과 PAM이 하고, 우리 그림(lock-face)은 그 위에 얹기만 함. 그림이 죽어도 잠금은 풀리지 않고, 그때는 xsecurelock의 기본 암호 칸이 나옴
+# 영상을 보는 중이면(다른 앱이 화면을 켜 두라고 했으면) 잠그지 않음. 절전에 들어갈 때는 XSS_SLEEP_LOCK_FD가 있어서 늘 잠금
+if [ "${1:-}" = idle ] && [ -z "${XSS_SLEEP_LOCK_FD:-}" ] && dbus-send --session --print-reply=literal --reply-timeout=1000 --dest=org.freedesktop.PowerManagement \
+    /org/freedesktop/PowerManagement/Inhibit org.freedesktop.PowerManagement.Inhibit.HasInhibit 2>/dev/null | grep -q true; then
+    xset s reset; xset s "$(xset q | awk '$1 == "timeout:" { print $2 }')" 0; exit 0        # 시간을 다시 정해 주어야 X가 처음부터 다시 셈
+fi
+unset SESSION_MANAGER                                # 세션 관리자가 부른 것이면 서로 기다리다 멈춤
+run=${XDG_RUNTIME_DIR:?}; exec 9> "$run/sonogon-lock.lock"; flock -n 9 || exit 0
+rm -f "$run/sonogon-lock"
+setsid -f /usr/lib/sonogon/lock-face "${1:-}" $$ 9>&- >/dev/null 2>&1
+n=0; while [ ! -S "$run/sonogon-lock" ] && [ $n -lt 80 ]; do sleep 0.05; n=$((n + 1)); done        # 준비되면 바로 덮음. 4초 안에 안 되면 그림 없이라도 잠금
+export XSECURELOCK_AUTH=/usr/lib/sonogon/auth_sonogon XSECURELOCK_GLOBAL_SAVER=/usr/lib/sonogon/saver_sonogon XSECURELOCK_AUTHPROTO=/usr/libexec/xsecurelock/authproto_pam \
+    XSECURELOCK_PAM_SERVICE=sonogon-lock XSECURELOCK_DISCARD_FIRST_KEYPRESS=0 XSECURELOCK_COMPOSITE_OBSCURER=0 XSECURELOCK_SAVER_DELAY_MS=0 XSECURELOCK_FORCE_GRAB=1 \
+    XSECURELOCK_BLANK_TIMEOUT=-1 XSECURELOCK_PASSWORD_PROMPT=asterisks XSECURELOCK_SHOW_HOSTNAME=0 XSECURELOCK_FONT='Noto Sans CJK KR:size=16'
+exec xsecurelock

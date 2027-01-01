@@ -11,5 +11,12 @@ for dark in "" -dark; do
     else cat /tmp/panel.css; fi >> $out/gtk.css
     printf '[Desktop Entry]\nType=X-GNOME-Metatheme\nName=SonogonE%s\n' "$dark" > /usr/share/themes/SonogonE$dark/index.theme
 done
+# 알림. 색 이름은 위의 밝은/어두운 테마에서 옴
+mkdir -p /usr/share/themes/SonogonE/xfce-notify-4.0; cat > /usr/share/themes/SonogonE/xfce-notify-4.0/gtk.css <<'E'
+#XfceNotifyWindow { background-color: @theme_base_color; color: @theme_fg_color; border: 1px solid alpha(#12A67C, 0.35); border-radius: 12px; }
+#XfceNotifyWindow label, #XfceNotifyWindow label#body { color: @theme_fg_color; }
+#XfceNotifyWindow label#summary { color: @theme_fg_color; font-weight: bold; }
+#XfceNotifyWindow progressbar progress { background-image: none; background-color: #12A67C; border: none; }
+E
 for i in SonogonE SonogonE-dark; do gtk-update-icon-cache -q /usr/share/icons/$i || true; done
 glib-compile-schemas /usr/share/glib-2.0/schemas

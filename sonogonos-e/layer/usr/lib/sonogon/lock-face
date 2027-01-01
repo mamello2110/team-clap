@@ -1,0 +1,266 @@
+#!/usr/bin/python3
+"""잠금 화면의 그림.   lock-face <start 또는 빈칸> <xsecurelock의 번호>
+미리 화면을 만들어 둔 다음 소켓을 열고, xsecurelock이 잠금 창을 알려 주면 그 안에 들어감. 글자와 마우스는 xsecurelock이 모두 쥐고 있어서 글자는 auth_sonogon에게서 받고, 마우스는 직접 읽음.
+여기서는 잠금을 풀 수 없음: 암호를 auth_sonogon에 넘기기만 함."""
+import ctypes
+import os
+import subprocess
+import sys
+import time
+
+os.environ['QT_QPA_PLATFORM'] = 'xcb'
+for name in ('QT_IM_MODULE', 'QT_QPA_PLATFORMTHEME'):
+    os.environ.pop(name, None)
+if os.environ.get('XSS_SLEEP_LOCK_FD', '').isdigit():
+    try:
+        os.close(int(os.environ['XSS_SLEEP_LOCK_FD']))   # 쥐고 있으면 절전이 늦어짐
+    except OSError:
+        pass
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import getpass                                           # noqa: E402
+
+from PyQt6.QtCore import QCoreApplication, QEvent, QPointF, QSocketNotifier, Qt, QTimer, pyqtSlot        # noqa: E402
+from PyQt6.QtGui import QFocusEvent, QGuiApplication, QKeyEvent, QMouseEvent, QWindow   # noqa: E402
+from PyQt6.QtNetwork import QLocalServer                 # noqa: E402
+
+import face                                              # noqa: E402
+
+KEYS = {'\r': Qt.Key.Key_Return, '\n': Qt.Key.Key_Return, '\b': Qt.Key.Key_Backspace, '\x7f': Qt.Key.Key_Backspace, '\x1b': Qt.Key.Key_Escape}
+
+
+def conf(channel, key):
+    r = subprocess.run(['xfconf-query', '-c', channel, '-p', key], capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def look(fresh):
+    """지금 바탕화면과 같은 색, 같은 배경. 컴퓨터를 막 켰을 때는 xfconf를 아직 부르면 안 되므로(설정을 다른 곳에서 읽게 됨) look-share가 적어 둔 것을 씀"""
+    if fresh:
+        return face.shared(os.path.expanduser('~/.cache/sonogon-look'))
+    light = not conf('xsettings', '/Net/ThemeName').endswith('-dark')
+    listed = subprocess.run(['xfconf-query', '-c', 'xfce4-desktop', '-lv'], capture_output=True, text=True).stdout.split('\n')
+    walls = [l.split(None, 1)[1].strip() for l in listed if l.split(None, 1)[0:1] and l.split()[0].endswith('/last-image') and len(l.split(None, 1)) == 2]
+    return light, walls[-1] if walls else face.WALL % ('light' if light else 'dark')
+
+
+class Mask(ctypes.Structure):
+    _fields_ = [('device', ctypes.c_int), ('size', ctypes.c_int), ('bits', ctypes.c_char_p)]
+
+
+class Cookie(ctypes.Structure):                          # XGenericEventCookie
+    _fields_ = [('type', ctypes.c_int), ('serial', ctypes.c_ulong), ('sent', ctypes.c_int), ('display', ctypes.c_void_p), ('extension', ctypes.c_int), ('evtype', ctypes.c_int),
+                ('cookie', ctypes.c_uint), ('data', ctypes.c_void_p)]
+
+
+class Raw(ctypes.Structure):                             # XIRawEvent의 앞부분
+    _fields_ = [('type', ctypes.c_int), ('serial', ctypes.c_ulong), ('sent', ctypes.c_int), ('display', ctypes.c_void_p), ('extension', ctypes.c_int), ('evtype', ctypes.c_int),
+                ('time', ctypes.c_ulong), ('device', ctypes.c_int), ('source', ctypes.c_int), ('detail', ctypes.c_int)]
+
+
+class Mouse:
+    """xsecurelock이 마우스를 쥐고 있어도 XInput의 raw 알림은 옴"""
+    PRESS, RELEASE, MOTION = 15, 16, 17
+
+    def __init__(self):
+        x, xi, P = ctypes.CDLL('libX11.so.6'), ctypes.CDLL('libXi.so.6'), ctypes.c_void_p
+        self.x = x
+        x.XOpenDisplay.restype = P
+        x.XDefaultRootWindow.argtypes, x.XDefaultRootWindow.restype = [P], ctypes.c_ulong
+        x.XQueryPointer.argtypes = [P, ctypes.c_ulong] + [P] * 7
+        for f in (x.XNextEvent, x.XGetEventData, x.XFreeEventData):
+            f.argtypes = [P, P]
+        for f in (x.XPending, x.XFlush, x.XConnectionNumber):
+            f.argtypes = [P]
+        xi.XIQueryVersion.argtypes, xi.XISelectEvents.argtypes = [P, P, P], [P, ctypes.c_ulong, P, ctypes.c_int]
+        self.d = x.XOpenDisplay(None)
+        self.root = x.XDefaultRootWindow(self.d)
+        xi.XIQueryVersion(self.d, ctypes.byref(ctypes.c_int(2)), ctypes.byref(ctypes.c_int(2)))
+        bits = bytearray(3)
+        for n in (self.PRESS, self.RELEASE, self.MOTION):
+            bits[n >> 3] |= 1 << (n & 7)
+        xi.XISelectEvents(self.d, self.root, ctypes.byref(Mask(1, 3, bytes(bits))), 1)      # 1: 모든 마스터 장치
+        x.XFlush(self.d)
+        self.socket = x.XConnectionNumber(self.d)
+
+    def events(self):
+        """('move'|'down'|'up') 차례로. 움직임은 하나로 합침"""
+        out, room = [], (ctypes.c_long * 24)()
+        while self.x.XPending(self.d):
+            self.x.XNextEvent(self.d, room)
+            c = Cookie.from_buffer(room)
+            if c.type != 35 or not self.x.XGetEventData(self.d, room):
+                continue
+            detail = Raw.from_address(c.data).detail
+            what = 'move' if c.evtype == self.MOTION else {self.PRESS: 'down', self.RELEASE: 'up'}.get(c.evtype) if detail == 1 else None
+            self.x.XFreeEventData(self.d, room)
+            if what and not (what == 'move' and out[-1:] == ['move']):
+                out.append(what)
+        return out
+
+    def at(self):
+        a, b, mask = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()
+        n = [ctypes.c_int() for _ in range(4)]
+        self.x.XQueryPointer(self.d, self.root, *[ctypes.byref(v) for v in (a, b, *n, mask)])
+        return n[0].value, n[1].value
+
+
+class Lock(face.Host):
+    def __init__(self, fresh, keeper):
+        has = subprocess.run(['passwd', '-S', getpass.getuser()], capture_output=True, text=True).stdout.split()[1:2] != ['NP']
+        super().__init__(face.full_name(getpass.getuser()), has, fresh)
+        self.look(*look(fresh))
+        self.born = time.monotonic()
+        self.keeper, self.auth, self.queue, self.bus, self.player = keeper, None, None, None, None
+        self.view = face.view(self)
+        self.mouse, self.held, self.ears = Mouse(), False, None
+        self.life = QTimer(self, interval=1000, timeout=self.alive)
+        self.life.start()
+        self.server = QLocalServer(self)
+        self.server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+        self.server.newConnection.connect(self.joined)
+        if not self.server.listen(os.environ['XDG_RUNTIME_DIR'] + '/sonogon-lock'):
+            sys.exit(1)
+
+    def alive(self):                                     # xsecurelock이 끝났으면 같이 끝남
+        try:
+            os.kill(self.keeper, 0)
+            with open(f'/proc/{self.keeper}/stat') as f:
+                if f.read().rsplit(')', 1)[1].split()[0] == 'Z':
+                    QCoreApplication.quit()
+        except OSError:
+            QCoreApplication.quit()
+
+    def joined(self):
+        s = self.server.nextPendingConnection()
+        s.readyRead.connect(lambda: self.heard(s))
+        s.disconnected.connect(lambda: self.left(s))
+
+    def left(self, s):
+        if s is self.auth:
+            self.auth = None
+            root = self.view.rootObject()
+            if root.property('card'):
+                root.hide()
+
+    def heard(self, s):
+        while s.canReadLine():
+            what, _, rest = bytes(s.readLine()).decode().strip().partition(' ')
+            if what == 'window':
+                self.enter(int(rest))
+            elif what == 'auth':
+                self.auth = s
+                if self.queue is not None:
+                    word, self.queue = self.queue, None
+                    self.submit(word)
+            elif what == 'key':
+                self.typed(bytes.fromhex(rest).decode(errors='ignore'))
+            elif what == 'yes':
+                self.opening(40)
+            elif what == 'no':
+                said = bytes.fromhex(rest).decode(errors='replace')
+                self.refused.emit('잠깐 잠겼습니다. 조금 뒤에 다시 해 주세요.' if 'lock' in said.lower() else '암호가 올바르지 않습니다. 다시 입력해 주세요.')
+
+    def opening(self, left):
+        """막 켰을 때는 바탕화면이 그려진 다음에 열림 (길어도 8초)"""
+        if self.fresh and left:
+            r = subprocess.run(['xprop', '-root', 'XFCE_DESKTOP_WINDOW', '_NET_CLIENT_LIST'], capture_output=True, text=True).stdout
+            up = time.monotonic() - self.born
+            if 'XFCE_DESKTOP_WINDOW(WINDOW)' not in r or r.count(',') < 2 or up < 4:
+                QTimer.singleShot(200, lambda: self.opening(left - 1))
+                return
+        self.passed.emit()
+
+    def enter(self, window):
+        v = self.view
+        v.setParent(QWindow.fromWinId(window))
+        v.setGeometry(QGuiApplication.primaryScreen().geometry())
+        QGuiApplication.primaryScreen().geometryChanged.connect(v.setGeometry)
+        v.show()
+        QCoreApplication.sendEvent(v, QFocusEvent(QEvent.Type.FocusIn))
+        self.start()
+        self.shown.emit()
+        if self.ears is None:
+            self.mouse.events()
+            self.ears = QSocketNotifier(self.mouse.socket, QSocketNotifier.Type.Read, self)
+            self.ears.activated.connect(self.point)
+
+    def typed(self, letters):
+        for c in letters:
+            key = KEYS.get(c, Qt.Key.Key_unknown)
+            if c == '\x15':                              # Ctrl+U: 모두 지움
+                self.view.rootObject().hide()
+                continue
+            if key == Qt.Key.Key_unknown and ord(c) < 32:
+                continue
+            for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                QCoreApplication.sendEvent(self.view, QKeyEvent(kind, key, Qt.KeyboardModifier.NoModifier, c))
+
+    def point(self):
+        for what in self.mouse.events():
+            x, y = self.mouse.at()
+            ratio = self.view.devicePixelRatio()
+            everywhere = QPointF(x / ratio, y / ratio)
+            at = everywhere - QPointF(self.view.geometry().topLeft())
+            none, left = Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton
+            if what != 'move':
+                self.held = what == 'down'
+            kind = {'move': QEvent.Type.MouseMove, 'down': QEvent.Type.MouseButtonPress, 'up': QEvent.Type.MouseButtonRelease}[what]
+            QCoreApplication.sendEvent(self.view, QMouseEvent(kind, at, everywhere, none if what == 'move' else left, left if self.held else none, Qt.KeyboardModifier.NoModifier))
+
+    def extra(self, v):                                  # 재생 중인 음악 (MPRIS)
+        v['song'], v['singer'], v['playing'] = '', '', False
+        try:
+            import dbus
+            self.bus = self.bus or dbus.SessionBus()
+            for name in self.bus.list_names():
+                if not name.startswith('org.mpris.MediaPlayer2.'):
+                    continue
+                p = self.bus.get_object(name, '/org/mpris/MediaPlayer2', introspect=False)
+                got = p.GetAll('org.mpris.MediaPlayer2.Player', dbus_interface='org.freedesktop.DBus.Properties', timeout=0.3)
+                state, meta = str(got.get('PlaybackStatus', '')), got.get('Metadata', {})
+                if state in ('Playing', 'Paused') and meta.get('xesam:title') and not v['playing']:
+                    v['song'], v['singer'], v['playing'] = str(meta['xesam:title']), ', '.join(str(a) for a in meta.get('xesam:artist', [])), state == 'Playing'
+                    self.player = p
+        except Exception:
+            pass
+
+    @pyqtSlot(str)
+    def music(self, what):
+        try:
+            self.player.get_dbus_method(what, 'org.mpris.MediaPlayer2.Player')(timeout=0.5)
+        except Exception:
+            pass
+        QTimer.singleShot(200, self.measure)
+
+    @pyqtSlot(str)
+    def submit(self, word):
+        if self.auth is None:
+            self.queue = word                            # 아직 준비되지 않았으면 오는 대로
+            return
+        self.auth.write(b'word' + word.encode().hex().encode() + b'\n')
+        self.auth.flush()
+
+    @pyqtSlot()
+    def finished(self):
+        if self.auth is not None:
+            self.auth.write(b'bye\n')
+            self.auth.flush()
+
+    @pyqtSlot()
+    def sleep(self):
+        subprocess.Popen(['systemctl', 'suspend'])
+
+
+def main():
+    app = QGuiApplication(sys.argv[:1])
+    app.setQuitOnLastWindowClosed(False)
+    lock = Lock(sys.argv[1] == 'start', int(sys.argv[2]))
+    code = app.exec()
+    lock.view.destroy()
+    return code
+
+
+if __name__ == '__main__':
+    code = main()
+    os._exit(code)

@@ -1,0 +1,18 @@
+#!/usr/bin/python3 -IS
+# xsecurelock이 잠금 창을 만들면 그 번호를 lock-face에 알려 줌. 끝나라고 할 때까지 기다림
+import os
+import signal
+import socket
+import time
+
+signal.signal(signal.SIGUSR1, signal.SIG_IGN)
+for _ in range(600):                                     # 느린 컴퓨터를 막 켰을 때는 그림이 늦게 준비됨
+    s = socket.socket(socket.AF_UNIX)
+    try:
+        s.connect(os.environ['XDG_RUNTIME_DIR'] + '/sonogon-lock')
+        s.sendall(b'window %d\n' % int(os.environ['XSCREENSAVER_WINDOW'], 0))
+        break
+    except OSError:
+        time.sleep(0.1)
+while True:
+    signal.pause()

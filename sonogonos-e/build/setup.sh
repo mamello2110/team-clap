@@ -16,7 +16,7 @@ $apt update
 $apt purge snapd 2>&1 | tail -1                      # 늘 메모리를 쓰므로 뺌
 $apt install --no-install-recommends fcitx5 fcitx5-hangul fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt6 fcitx5-config-qt \
     language-pack-ko efibootmgr fonts-liberation plymouth-label-ft flatpak mousepad ristretto \
-    xfce4-docklike-plugin conky-std parole gstreamer1.0-plugins-good gstreamer1.0-libav \
+    xfce4-docklike-plugin conky-std picom xsecurelock xss-lock gir1.2-lightdm-1 python3-dbus parole gstreamer1.0-plugins-good gstreamer1.0-libav \
     python3-pyqt6 python3-pyqt6.qtquick python3-pyqt6.qtsvg python3-yaml qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-effects qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates qt6-gtk-platformtheme libnotify-bin 2>&1 | tail -2
 apt-mark hold linux-generic linux-image-generic linux-headers-generic >/dev/null   # 커널은 EXE가 설치한 것을 씀
 

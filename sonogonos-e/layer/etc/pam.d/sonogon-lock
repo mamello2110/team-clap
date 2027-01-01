@@ -1,0 +1,4 @@
+# 잠금 화면 (lock, auth_sonogon)
+auth include common-auth
+auth optional pam_gnome_keyring.so
+account include common-account

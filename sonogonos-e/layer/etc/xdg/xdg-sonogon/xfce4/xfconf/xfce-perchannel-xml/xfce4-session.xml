@@ -3,6 +3,7 @@
 <channel name="xfce4-session" version="1.0">
   <property name="general" type="empty">
     <property name="FailsafeSessionName" type="string" value="Failsafe"/>
+    <property name="LockCommand" type="string" value="setsid -f /usr/lib/sonogon/lock"/>
     <property name="SaveOnExit" type="bool" value="false"/>
     <property name="PromptOnLogout" type="bool" value="true"/>
   </property>

@@ -1,0 +1,83 @@
+#!/usr/bin/python3
+"""로그인 화면 (암호를 정한 컴퓨터에서 켤 때). 잠금 화면과 같은 그림이고, 암호 확인은 LightDM이 함. 문제가 있으면 greeter-start가 원래 로그인 화면을 켬"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gi                                                # noqa: E402
+gi.require_version('LightDM', '1')
+from gi.repository import LightDM                        # noqa: E402
+from PyQt6.QtCore import QCoreApplication, Qt, pyqtSlot  # noqa: E402
+from PyQt6.QtGui import QGuiApplication                  # noqa: E402
+
+import face                                              # noqa: E402
+
+NAME = 'sonogon'
+
+
+class Login(face.Host):
+    power = True
+
+    def __init__(self, g):
+        super().__init__(face.full_name(NAME), True, True)
+        self.g, self.word, self.busy = g, None, False
+        g.connect('show-prompt', self.asked)
+        g.connect('authentication-complete', self.complete)
+        self.look(*face.shared(f'/var/lib/lightdm-data/{NAME}'))        # 지난번 바탕화면의 색과 배경
+        self.view = face.view(self)
+        self.view.setGeometry(QGuiApplication.primaryScreen().geometry())
+        QGuiApplication.primaryScreen().geometryChanged.connect(self.view.setGeometry)
+        self.view.setFlags(Qt.WindowType.FramelessWindowHint)
+        self.view.showFullScreen()
+        self.view.requestActivate()
+        self.start()
+        self.shown.emit()
+
+    def asked(self, g, text, kind):
+        if self.word is not None:
+            word, self.word = self.word, None
+            g.respond(word)
+        else:
+            g.cancel_authentication()
+
+    def complete(self, g):
+        if not self.busy:
+            return
+        self.busy = False
+        if g.get_is_authenticated():
+            self.passed.emit()
+        else:
+            self.refused.emit('암호가 올바르지 않습니다. 다시 입력해 주세요.')
+
+    @pyqtSlot(str)
+    def submit(self, word):
+        self.word, self.busy = word, True
+        self.g.authenticate(NAME)
+
+    @pyqtSlot()
+    def finished(self):
+        self.g.start_session_sync('sonogon')
+        QCoreApplication.quit()
+
+    @pyqtSlot()
+    def sleep(self):
+        LightDM.suspend()
+
+    @pyqtSlot()
+    def powerOff(self):
+        LightDM.shutdown()
+
+
+def main():
+    app = QGuiApplication(sys.argv[:1])
+    QGuiApplication.setOverrideCursor(Qt.CursorShape.ArrowCursor)
+    g = LightDM.Greeter()
+    g.connect_to_daemon_sync()
+    login = Login(g)
+    code = app.exec()
+    del login
+    return code
+
+
+if __name__ == '__main__':
+    os._exit(main())

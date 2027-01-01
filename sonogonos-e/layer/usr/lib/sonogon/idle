@@ -1,0 +1,7 @@
+#!/bin/sh
+# 한동안 쓰지 않으면, 그리고 절전에 들어가기 전에 잠금. 시간(분)은 ~/.config/SonogonOS/lock-minutes (0이면 절전 때만)
+m=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/SonogonOS/lock-minutes" 2>/dev/null); case $m in ''|*[!0-9]*) m=10 ;; esac
+xset s $((m * 60)) 0
+[ "${1:-}" = set ] && exit
+(sleep 8; exec /usr/lib/sonogon/look-share) &
+exec xss-lock -l -- /usr/lib/sonogon/lock idle

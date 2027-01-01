@@ -1,0 +1,4 @@
+[Desktop Entry]
+Name=SonogonOS E
+Exec=/usr/lib/sonogon/greeter-start
+Type=Application

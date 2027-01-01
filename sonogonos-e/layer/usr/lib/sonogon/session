@@ -4,4 +4,6 @@ export XDG_CONFIG_DIRS=/etc/xdg/xdg-sonogon:/etc/xdg XDG_DATA_DIRS=/usr/share/xf
 export XDG_CURRENT_DESKTOP=XFCE DESKTOP_SESSION=sonogon
 export QT_QPA_PLATFORMTHEME=gtk3
 export GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
+p=$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml; grep -q '"panel-3"' "$p" 2>/dev/null && rm "$p"        # 1.0 처음 판: 시계가 다른 막대에 있어서 가려졌음
+[ "$(passwd -S "$(id -un)" | cut -d" " -f2)" = NP ] && [ ! -e "$HOME/.config/sonogon-setup" ] && setsid -f /usr/lib/sonogon/lock start        # 암호가 없으면 로그인 화면 대신 잠금 화면으로 시작
 exec startxfce4

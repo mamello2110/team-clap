@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=화면 잠금
+Exec=/usr/lib/sonogon/idle
+NoDisplay=true

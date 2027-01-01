@@ -1,0 +1,10 @@
+#!/bin/sh
+# 지금의 색과 배경을 적어 둠: 컴퓨터를 켤 때의 잠금 화면(~/.cache/sonogon-look)과 로그인 화면(내 폴더를 읽지 못해서 lightdm-data)이 씀
+light=true; case $(xfconf-query -c xsettings -p /Net/ThemeName 2>/dev/null) in *-dark) light=false ;; esac
+w=$(xfconf-query -c xfce4-desktop -lv 2>/dev/null | sed -n 's#^[^ ]*/last-image *##p' | tail -1)
+mkdir -p "$HOME/.cache/sonogon-look"
+for d in "$HOME/.cache/sonogon-look" "/var/lib/lightdm-data/$(id -un)"; do
+    [ -w "$d" ] || continue
+    [ -f "$w" ] && ! cmp -s "$w" "$d/wallpaper" && cp "$w" "$d/wallpaper.new" && mv "$d/wallpaper.new" "$d/wallpaper"
+    printf '{"light": %s}\n' $light > "$d/look.json"; chmod 644 "$d/look.json" "$d/wallpaper" 2>/dev/null
+done

@@ -99,7 +99,8 @@ sonogon-lock|system-lock-screen|NIGHT
 sonogon-reset|view-refresh|RED
 sonogon-update|system-software-update|MINT
 sonogon-files|folder|BLUE
-sonogon-mode|weather-clear-night|VIOLET'''
+sonogon-mode|weather-clear-night|VIOLET
+sonogon-motion|view-restore|TEAL'''
 for row in APPS.split('\n'):
     names, glyph, color = row.split('|')
     for n in names.split():

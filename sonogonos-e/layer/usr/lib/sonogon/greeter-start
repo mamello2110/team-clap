@@ -1,0 +1,5 @@
+#!/bin/sh
+# 우리 로그인 화면이 켜지지 못하면 원래의 로그인 화면으로 (컴퓨터에 못 들어가는 일이 없게)
+export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND= HOME="${HOME:-/var/lib/lightdm}"; unset QT_QUICK_BACKEND
+/usr/lib/sonogon/greeter && exit 0
+exec lightdm-gtk-greeter

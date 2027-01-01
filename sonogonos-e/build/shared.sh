@@ -6,6 +6,7 @@ cd "$S"
 cp -r --parents --no-preserve=ownership usr/lib/sonogon/{setup,set-password,update,update-system,signed_info.py,update-keys,reset,reset-system,market,market-apt,install-chrome,update-chrome,swap,update-good} \
     usr/share/sonogon/market usr/share/plymouth/themes/sonogon usr/share/polkit-1/actions/org.sonogon.{market,password,reset,update}.policy usr/local/share/applications/google-chrome.desktop \
     usr/share/applications/sonogon-market.desktop etc/systemd/system/sonogon-{chrome,swap,update-good}.service etc/systemd/system/sonogon-chrome-update.{service,timer} etc/sysctl.d/99-sonogon.conf etc/skel/.config/fcitx5 "$R/"
+mkdir -p "$R/usr/share/sonogon/lock"; K=usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen; cp --no-preserve=ownership $K/Sonogon{Face,Calendar,Note,Dday}.qml "$R/usr/share/sonogon/lock/"
 python3 - "$R" <<'P'
 """E에서 다른 곳만 바꿈. 원래 글이 달라져서 못 찾으면 멈춤"""
 import re, sys
@@ -31,6 +32,13 @@ edit(L + 'update', ('SonogonOS {', 'SonogonOS E {'), ('SonogonOS.exe', 'SonogonO
             sys.exit(1)
         print(info['version'])
 """))
+Q = 'usr/share/sonogon/lock/Sonogon'                     # 잠금 화면의 시계와 위젯: KDE의 부품을 빼고 민트색으로
+edit(Q + 'Face.qml', ('import org.kde.kirigami as Kirigami\n', ''), ('                Kirigami.Theme.inherit: false                 // 음악과 배터리는 KDE의 부품이라 테마 색을 씀\n', ''),
+     ('                Kirigami.Theme.colorSet: face.light ? Kirigami.Theme.Window : Kirigami.Theme.Complementary\n', ''), ('                Kirigami.Theme.textColor: face.tone.ink\n', ''),
+     ('    SystemPalette { id: palette }\n', ''), ('palette.window.hslLightness > 0.5', 'host.light'),
+     ('ink: "#1a1a1a", soft: "#5c5c5c", accent: "#C23A10", track: "#d8d8d8"', 'ink: "#16211F", soft: "#51635D", accent: "#0B7D5C", track: "#D3DCD8"'), ('box: "#d91a1a1a"', 'box: "#d91A2522"'), ('#FF8A68', '#5FD9B5'),
+     ('"#3a3a3a"', '"#33413C"'), ('#FF5B2E', '#12A67C'), ('"#1a1a1a" : "#fff"', '"#0C5943" : "#fff"'))
+edit(Q + 'Calendar.qml', ('#E85022', '#0F9A72'), ('#FF8A68', '#5FD9B5'))
 edit('usr/local/share/applications/google-chrome.desktop', ('Icon=google-chrome', 'Icon=web-browser'))       # 크롬이 설치되기 전에도 그림이 보이게
 edit(L + 'setup', ('#FF5A2C', '#12A67C'), ('#FF9A73', '#0B7D5C'), ('color: #140A06', 'color: #FFFFFF'), ('color: #F4F1EE; font-size', 'color: #16211F; font-size'), ('#B9B3AE', '#51635D'),
      ('background: #242220; border: 1px solid #45403C', 'background: #FFFFFF; border: 1px solid #BFD3CB'), ('border: 1px solid #5A544F', 'background: #FFFFFF; border: 1px solid #BFD3CB'), ('border-color: #F4F1EE', 'border-color: #12A67C'),

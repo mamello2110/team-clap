@@ -1,0 +1,91 @@
+#!/usr/bin/python3 -IS
+"""xsecurelock의 암호 확인. 누른 글자를 lock-face에 전하고, 거기서 받은 암호를 PAM(authproto_pam)에 물음.
+여기가 0으로 끝날 때만 잠금이 풀림: PAM이 맞다고 한 다음에만 0으로 끝냄. 그림이 없으면 xsecurelock의 기본 암호 칸으로."""
+import os
+import select
+import socket
+import subprocess
+import sys
+import time
+
+PAM = '/usr/libexec/xsecurelock/authproto_pam'
+
+
+def check(word):
+    """(맞는지, PAM이 한 말)"""
+    p = subprocess.Popen([PAM], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    said, asked = '', False
+    while True:
+        head = p.stdout.readline()                       # "종류 길이\n글\n"
+        if not head.strip():
+            if not head:
+                break
+            continue
+        kind, size = head.split()
+        body = p.stdout.read(int(size))
+        p.stdout.read(1)
+        if kind in (b'P', b'U'):
+            if asked or not word:                        # 한 번에 하나만 물어봄
+                p.stdin.write(b'x 0\n\n')
+            else:
+                p.stdin.write(b'%c %d\n' % (kind.lower(), len(word)) + word + b'\n')
+            asked = True
+            p.stdin.flush()
+        elif kind == b'e':
+            said = body.decode(errors='replace')
+    return p.wait() == 0, said
+
+
+def main():
+    began = time.monotonic()
+    while True:
+        s = socket.socket(socket.AF_UNIX)
+        s.settimeout(3)
+        try:
+            s.connect(os.environ['XDG_RUNTIME_DIR'] + '/sonogon-lock')
+            s.sendall(b'auth\n')
+            break
+        except FileNotFoundError:                        # 아직 준비하는 중. 그동안 누른 글자는 그대로 기다림
+            if time.monotonic() - began < 12:
+                time.sleep(0.1)
+                continue
+        except OSError:                                  # 죽었음
+            pass
+        os.execv('/usr/libexec/xsecurelock/auth_x11', ['auth_x11'])
+    rest, last = b'', time.monotonic()
+    while True:
+        ready = select.select([0, s], [], [], 5)[0]
+        if not ready and time.monotonic() - last > 60:
+            return 1                                     # 한동안 안 쓰면 쉬는 상태로
+        if 0 in ready:
+            got = os.read(0, 256)
+            if not got:
+                return 1
+            last = time.monotonic()
+            s.sendall(b'key ' + got.hex().encode() + b'\n')
+        if s in ready:
+            got = s.recv(4096)
+            if not got:
+                return 1
+            rest += got
+            while b'\n' in rest:
+                line, rest = rest.split(b'\n', 1)
+                if line.startswith(b'word'):
+                    ok, said = check(bytes.fromhex(line[4:].decode()))
+                    last = time.monotonic()
+                    s.sendall(b'yes\n' if ok else b'no ' + said.encode().hex().encode() + b'\n')
+                    if ok:
+                        try:
+                            s.settimeout(12)             # 사라지는 동작이 끝날 때까지(막 켰을 때는 바탕화면이 준비될 때까지). 그림이 멈춰도 12초 뒤에는 열림
+                            s.recv(16)
+                        except OSError:
+                            pass
+                        return 0
+
+
+if __name__ == '__main__':
+    try:
+        code = main()
+    except Exception:
+        code = 1
+    sys.exit(code)

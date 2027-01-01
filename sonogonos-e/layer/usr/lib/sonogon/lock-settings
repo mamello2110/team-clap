@@ -1,10 +1,29 @@
 #!/usr/bin/python3
 """암호 정하기와 바꾸기. 첫 설정(setup)도 여기의 기능을 씁니다."""
 import getpass
+import os
 import subprocess
 import sys
 
 from PyQt6.QtCore import QThread, pyqtSignal
+
+
+FILE = os.path.expanduser('~/.config/SonogonOS/lock-minutes')
+
+
+def minutes():
+    try:
+        with open(FILE) as f:
+            return int(f.read())
+    except (OSError, ValueError):
+        return 10
+
+
+def set_minutes(n):
+    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+    with open(FILE, 'w') as f:
+        f.write(str(n))
+    subprocess.run(['/usr/lib/sonogon/idle', 'set'])
 
 
 def has_password():
@@ -24,17 +43,10 @@ class Change(QThread):
             code = subprocess.run(['pkexec', '/usr/lib/sonogon/set-password'], input=self.text.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode
         except (OSError, subprocess.TimeoutExpired):
             code = 1
-        if not code:
-            screen_lock(bool(self.text.split('\0')[1]))
         self.done.emit(code)
 
 
-def screen_lock(on):
-    for key in ('/lock/enabled', '/lock/sleep-activation'):
-        subprocess.run(['xfconf-query', '-c', 'xfce4-screensaver', '-p', key, '-n', '-t', 'bool', '-s', 'true' if on else 'false'])
-
-
-def write(key, value):                                   # S의 첫 설정이 부르는 이름. E에서는 screen_lock이 대신함
+def write(key, value):                                   # S의 첫 설정이 부르는 이름. E에서는 할 일이 없음
     pass
 
 
@@ -44,13 +56,13 @@ def apply():
 
 def main():
     from PyQt6.QtGui import QIcon
-    from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QPushButton, QVBoxLayout
+    from PyQt6.QtWidgets import QApplication, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout
     app = QApplication(sys.argv)
     import style
     style.dress(app)
     app.setApplicationName('sonogon-lock')
     app.setWindowIcon(QIcon.fromTheme('sonogon-lock'))
-    box = QDialog(windowTitle='암호')
+    box = QDialog(windowTitle='잠금과 암호')
     box.setFixedWidth(420)
     page = QVBoxLayout(box)
     page.setContentsMargins(24, 22, 24, 22)
@@ -65,6 +77,16 @@ def main():
     note, go = QLabel('', wordWrap=True), QPushButton('바꾸기' if had else '정하기', minimumHeight=38)
     page.addWidget(note)
     page.addWidget(go)
+
+    times, row = (5, 10, 30, 0), QHBoxLayout()           # 가만히 두면 잠그는 시간
+    after = QComboBox(minimumHeight=34)
+    after.addItems([f'{n}분' if n else '안 함' for n in times])
+    after.setCurrentIndex(times.index(minutes()) if minutes() in times else 1)
+    after.activated.connect(lambda i: set_minutes(times[i]))
+    row.addWidget(QLabel('가만히 두면 잠그기'), 1)
+    row.addWidget(after)
+    page.addSpacing(6)
+    page.addLayout(row)
 
     def end(code):
         box.work.wait()
