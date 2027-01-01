@@ -1,4 +1,4 @@
 {
- "info": "{\n \"number\": 10100,\n \"version\": \"1.1\",\n \"date\": \"2027-01-01\",\n \"notes\": [\n  \"잠금 화면이 생겼습니다. 시계, 달력, 컴퓨터 상태, 음악을 보여 줍니다.\",\n  \"창이 부드럽게 열리고 닫히며, 최소화하면 아래 독으로 들어갑니다. 설정의 '창 움직임'에서 끌 수 있습니다.\",\n  \"10분 동안 쓰지 않거나 절전에 들어갈 때 저절로 잠깁니다. 시간은 설정의 '잠금과 암호'에서 바꿉니다.\",\n  \"알림 창을 우리 디자인으로 바꿨습니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-1.1.squashfs\",\n \"size\": 79745024,\n \"sha256\": \"01e2bd37f26fe186376f2b1872f021fb8fa2ff0717feb69885771e65747e9395\"\n}",
- "signature": "nWvNQ6gkyBDvUBEMQIfRbU8bntxFczpPxWRHYRrx3ydfBkCXhIMTgoR0JB7i6H1Ec3K2xC66gVVow18vWCAjCg=="
+ "info": "{\n \"number\": 10101,\n \"version\": \"1.1.1\",\n \"date\": \"2027-01-01\",\n \"notes\": [\n  \"화면이 멈춰서 눌러도 반응이 없던 문제를 고치려고 창 움직임을 기본으로 껐습니다.\",\n  \"창 움직임은 설정에서 시험 기능으로 켤 수 있고, 컴퓨터를 다시 켜면 꺼집니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-1.1.1.squashfs\",\n \"size\": 79745024,\n \"sha256\": \"1308f8641455087485f649d3b9ff3c15f82fab8b56d96901b0a94238dc3e91cf\"\n}",
+ "signature": "co8nYeHl0p+806kGrJw0pU00ZXLs3KH+ldj2Vqbr12zQDYda1Y+hK7v3J1EhsQPPvT3uELSRdI5r5yfhDaKVDg=="
 }
