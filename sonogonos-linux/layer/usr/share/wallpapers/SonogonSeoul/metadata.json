@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "SonogonSeoul",
+    "Name": "서울의 밤",
+    "License": "CC0-1.0",
+    "Authors": [
+      {
+        "Name": "SonogonOS"
+      }
+    ]
+  }
+}

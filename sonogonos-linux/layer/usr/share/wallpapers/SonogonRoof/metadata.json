@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "SonogonRoof",
+    "Name": "지붕 곡선",
+    "License": "CC0-1.0",
+    "Authors": [
+      {
+        "Name": "SonogonOS"
+      }
+    ]
+  }
+}
