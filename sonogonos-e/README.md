@@ -43,6 +43,6 @@ S와 같은 도구가 필요합니다.
 build/all.sh <작업> <출력 폴더>
 ```
 
-업데이트를 올릴 때는 `../sonogonos-linux/build/release.sh <출력 폴더> ../sonogon/update-e "바뀐 점"`을 씁니다(서명 열쇠 필요). 배포할 때는 `라이선스.txt`와 `소스코드.zip`을 EXE와 함께 주세요.
+업데이트 사이트는 `../sonogon/update-e`(https://mamello2110.github.io/team-clap/sonogon/update-e/)입니다. 올릴 때는 `layer/usr/lib/sonogon/release`의 번호를 올려 다시 만들고, `../sonogonos-linux/build/release.sh <출력 폴더> ../sonogon/update-e "바뀐 점"`을 쓰고(서명 열쇠 필요, 페이지의 목록은 저절로 바뀜), EXE와 `라이선스.txt`, `소스코드.zip`을 묶어 `../sonogon/download/SonogonOS-E.zip`으로 둡니다.
 
 우리가 만든 부분은 GPL 3판 또는 그 이후 판입니다. SonogonOS는 Canonical, Xubuntu, Xfce, Google, Microsoft, Flathub와 관계가 없습니다.

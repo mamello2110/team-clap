@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SonogonOS E 업데이트</title>
+<meta name="description" content="가벼운 SonogonOS E의 새 버전과 바뀐 점을 보고 설치 파일을 내려받는 곳입니다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<style>
+:root{--night:#0d1715;--ink:#16211f;--soft:#52635e;--mint:#12a67c;--light:#3ccb9f;--deep:#0a6b50;--line:#d9e5e0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);color-scheme:light;font:16px/1.65 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip}
+img{display:block;width:100%;height:auto}
+a{color:var(--deep)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.12;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.2vw,38px);line-height:1.2;letter-spacing:-.02em}
+h3{font-size:20px;line-height:1.35}
+:focus-visible{outline:3px solid var(--light);outline-offset:3px}
+header,section,footer{padding-inline:max(5vw,18px)}
+.in{max-width:1080px;margin:auto}
+header{background:var(--night);color:#fff}
+header .in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px}
+header a{color:#fff;text-decoration:none;font-size:15px;padding:10px 0}
+.name{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.name i{font-style:normal;font-size:14px;font-weight:800;line-height:22px;width:22px;text-align:center;border-radius:5px;background:var(--light);color:#06231a}
+
+.hero{background:var(--night);color:#eef6f3;padding-block:clamp(40px,5vw,72px) clamp(48px,6vw,88px)}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,56px);align-items:center}
+.hero p{color:#b9cbc5;font-size:18px;margin-top:16px}
+.hero .in img{border-radius:14px;box-shadow:0 0 0 1px #ffffff1f}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;margin-top:28px;padding:0 24px;border-radius:25px;font-weight:700;text-decoration:none;background:var(--light);color:#06231a}
+.btn:hover{background:#62dbb5}
+.hero .small{font-size:14px;color:#9db1aa;margin-top:14px}
+
+.how{background:#edf6f2;padding-block:clamp(44px,6vw,80px)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,60px);margin-top:28px}
+.two p{color:var(--soft);margin-top:8px}
+
+.list{padding-block:clamp(44px,6vw,80px)}
+.ver{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:8px clamp(24px,4vw,60px);padding:28px 0;border-bottom:1px solid var(--line)}
+.ver time{color:var(--soft);font-size:15px}
+.ver ul{margin:0;padding-left:20px}.ver li+li{margin-top:8px}.ver li::marker{color:var(--mint)}
+footer{background:var(--night);color:#9db1aa;font-size:14px;padding-block:44px}
+footer a{color:#fff}footer p+p{margin-top:12px}footer p{max-width:62em}
+@media(max-width:760px){.hero .in,.two,.ver{grid-template-columns:minmax(0,1fr)}.btn{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <a class="name" href="#top">SonogonOS <i>E</i></a>
+  <a href="../">SonogonOS S 사이트</a>
+</div></header>
+
+<main id="top">
+<section class="hero"><div class="in">
+  <div>
+    <h1>SonogonOS <span style="white-space:nowrap">E <span id="now">업데이트</span></span></h1>
+    <p id="lead">가볍게 쓰는 SonogonOS E의 새 버전과 바뀐 점을 모아 둔 곳입니다.</p>
+    <a class="btn" href="../download/SonogonOS-E.zip">설치 파일 받기</a>
+    <p class="small">ZIP 약 93MB · 윈도우 10, 11 64비트 · 메모리 2GB, 빈 공간 11GB 이상 · 시험판</p>
+  </div>
+  <img src="lock.webp" width="1280" height="800" alt="SonogonOS E의 어두운 잠금 화면. 왼쪽 위에 큰 시계, 오른쪽에 달력과 컴퓨터 상태가 있고 배경은 민트색 물결이다">
+</div></section>
+
+<section class="how"><div class="in">
+  <h2>업데이트하는 방법</h2>
+  <div class="two">
+    <div><h3>이미 E를 쓰고 있다면</h3><p>새 버전이 나오면 알림이 뜹니다. ‘업데이트하기’를 누르고 다시 시작하면 끝입니다. 바로 확인하려면 메뉴에서 ‘소프트웨어 업데이트’를 여세요.</p></div>
+    <div><h3>처음 설치하거나 E가 켜지지 않는다면</h3><p>윈도우에서 위의 설치 파일을 받아 압축을 풀고 <b>SonogonOS-E.exe</b>를 실행하세요. 이미 설치한 E는 고쳐 주고, 저장한 파일은 그대로 둡니다. 시험판이니 중요한 파일은 먼저 백업하세요.</p></div>
+  </div>
+</div></section>
+
+<section class="list"><div class="in">
+  <h2>바뀐 점</h2>
+  <div id="versions"><p style="margin-top:20px">불러오는 중입니다…</p></div>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <p><a href="license.txt">라이선스 안내</a> · <a href="https://github.com/mamello2110/team-clap/tree/main/sonogonos-e">소스 코드</a></p>
+  <p>SonogonOS E는 Xubuntu와 Xfce를 바탕으로 만든 독립 프로젝트입니다. Canonical, Xubuntu, Xfce, Google, Microsoft, Flathub와 관계가 없으며 이들의 승인이나 후원을 받지 않았습니다. 모든 상표는 각 주인의 것입니다.</p>
+</div></footer>
+<script>
+{
+  // 목록은 history.json에서 읽음. sonogonos-linux/build/release.sh가 새 버전을 맨 위에 더함
+  const list = document.getElementById('versions');
+  const make = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+  fetch('history.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : Promise.reject()).then(all => {
+    document.getElementById('now').textContent = all[0].version;
+    document.getElementById('lead').textContent = all[0].notes[0];
+    list.replaceChildren(...all.map(v => {
+      const row = document.createElement('div'), left = document.createElement('div'), ul = document.createElement('ul');
+      const time = make('time', new Date(v.date + 'T00:00').toLocaleDateString('ko-KR', {dateStyle: 'long'}));
+      time.dateTime = v.date;
+      row.className = 'ver';
+      left.append(make('h3', 'SonogonOS E ' + v.version), time);
+      ul.append(...v.notes.map(n => make('li', n)));
+      row.append(left, ul);
+      return row;
+    }));
+  }).catch(() => list.replaceChildren(make('p', '목록을 불러오지 못했습니다. 잠시 뒤에 다시 열어 주세요.')));
+}
+</script>
+</body>
+</html>
