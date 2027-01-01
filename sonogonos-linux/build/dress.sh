@@ -109,7 +109,7 @@ if [ -e $f ]; then
 fi
 
 # 서비스
-systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-wine.timer sonogon-swap.service sonogon-update-good.service sonogon-logo.service sonogon-preload.service sddm.service 2>/dev/null
+systemctl --root=/ enable sonogon-dpkg-repair.service sonogon-chrome.service sonogon-chrome-update.timer sonogon-wine.timer sonogon-swap.service sonogon-update-good.service sonogon-logo.service sonogon-preload.service sddm.service 2>/dev/null
 systemctl --root=/ mask apport.service whoopsie.service fwupd-refresh.timer motd-news.timer snapd.service systemd-networkd-wait-online.service 2>/dev/null
 # 프로그램이 멈췄을 때 뜨는 개발자용 창(충돌 관리자)을 끔
 systemctl --root=/ --global mask drkonqi-coredump-launcher.socket drkonqi-coredump-pickup.service drkonqi-sentry-postman.path drkonqi-sentry-postman.timer 2>/dev/null

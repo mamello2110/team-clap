@@ -5,7 +5,7 @@ S=$(realpath "$(dirname "$0")/../../sonogonos-linux/layer") R=$1
 cd "$S"
 cp -r --parents --no-preserve=ownership usr/lib/sonogon/{setup,set-password,update,update-system,signed_info.py,update-keys,reset,reset-system,market,market-apt,install-chrome,update-chrome,swap,update-good} \
     usr/share/sonogon/market usr/share/plymouth/themes/sonogon usr/share/polkit-1/actions/org.sonogon.{market,password,reset,update}.policy usr/local/share/applications/google-chrome.desktop \
-    usr/share/applications/sonogon-market.desktop etc/systemd/system/sonogon-{chrome,swap,update-good}.service etc/systemd/system/sonogon-chrome-update.{service,timer} etc/sysctl.d/99-sonogon.conf etc/skel/.config/fcitx5 "$R/"
+    usr/share/applications/sonogon-market.desktop etc/systemd/system/sonogon-{chrome,swap,update-good}.service etc/systemd/system/sonogon-chrome-update.{service,timer} etc/systemd/system/{reboot,poweroff,halt}.target.d etc/systemd/system/{user@,unattended-upgrades}.service.d etc/systemd/{system,user,logind}.conf.d etc/systemd/system/sonogon-dpkg-repair.service etc/sysctl.d/99-sonogon.conf etc/skel/.config/fcitx5 "$R/"
 mkdir -p "$R/usr/share/sonogon/lock"; K=usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen; cp --no-preserve=ownership $K/Sonogon{Face,Calendar,Note,Dday}.qml "$R/usr/share/sonogon/lock/"
 python3 - "$R" <<'P'
 """E에서 다른 곳만 바꿈. 원래 글이 달라져서 못 찾으면 멈춤"""

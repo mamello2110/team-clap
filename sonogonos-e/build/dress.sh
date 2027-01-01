@@ -42,7 +42,7 @@ printf 'IM_CONFIG_DEFAULT_MODE=none\n' > /etc/default/im-config
 
 # 늘 켜져 있지 않아도 되는 것
 rm -f /etc/xdg/autostart/{spice-vdagent,xiccd,picom,xfce4-screensaver,ayatana-indicator-application,orca-autostart,im-launch,geoclue-demo-agent}.desktop
-systemctl --root=/ enable sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sonogon-update-good.service sonogon-login.service lightdm.service 2>/dev/null
+systemctl --root=/ enable sonogon-dpkg-repair.service sonogon-chrome.service sonogon-chrome-update.timer sonogon-swap.service sonogon-update-good.service sonogon-login.service lightdm.service 2>/dev/null
 systemctl --root=/ --global enable sonogon-update.timer 2>/dev/null
 systemctl --root=/ mask apport.service whoopsie.service fwupd-refresh.timer motd-news.timer snapd.service systemd-networkd-wait-online.service NetworkManager-wait-online.service ssl-cert.service networkd-dispatcher.service 2>/dev/null
 systemctl --root=/ set-default graphical.target 2>/dev/null
