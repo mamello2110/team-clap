@@ -1,4 +1,4 @@
 {
- "info": "{\n \"number\": 20907,\n \"version\": \"2.9.7\",\n \"date\": \"2027-01-01\",\n \"notes\": [\n  \"다시 시작이나 끄기를 누르면 로고에서 오래 멈춰 있던 문제를 고쳤습니다. 이제 길어도 1분쯤이면 넘어갑니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-2.9.7.squashfs\",\n \"size\": 46448640,\n \"sha256\": \"82f0e2458feb83f103f14c2616aa660b4fbd81554b59a3271f4cc0373d90c7f2\"\n}",
- "signature": "BoFnrzUvKvt51qRzKqTZNzuFf9Ey2c3kuuRYvfwyQKo/z2UTnXaEYuaQccRvGKQf6FjiUkhq/sSbpDZfLXcMCw=="
+ "info": "{\n \"number\": 20908,\n \"version\": \"2.9.8\",\n \"date\": \"2027-01-01\",\n \"notes\": [\n  \"다시 시작을 눌러도 '다시 시작하는 중입니다'에서 넘어가지 않던 문제를 고쳤습니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-2.9.8.squashfs\",\n \"size\": 46448640,\n \"sha256\": \"cbbea6f6d506c7311cb36666f1b099703dee8f8673ea4d7d544a46182e527c04\"\n}",
+ "signature": "uT820xIEz8shWTBdAf3dWBbdNmd+FBc5FR7XhsRtONppCQJWnIsXd7msIPOn9Zh9WfcFazYETxbzelxGVbRECg=="
 }
