@@ -18,7 +18,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 from PyQt6.QtCore import QObject, QSettings, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QDesktopServices, QIcon
+from PyQt6.QtGui import QColor, QDesktopServices, QIcon
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket, QNetworkProxyFactory
 from PyQt6.QtQml import QQmlApplicationEngine
 from PyQt6.QtWidgets import QApplication
@@ -580,6 +580,8 @@ def main():
     server.newConnection.connect(market.raised.emit)
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty('market', market)
+    accent = subprocess.run(['kreadconfig6', '--file', 'kdeglobals', '--group', 'General', '--key', 'AccentColor', '--default', '232,80,34'], capture_output=True, text=True).stdout.strip()
+    engine.rootContext().setContextProperty('pointColor', QColor(*[int(n) for n in accent.split(',')[:3]]))
     engine.load(QUrl.fromLocalFile(os.path.join(HERE, 'Main.qml')))
     if not engine.rootObjects():
         return 1

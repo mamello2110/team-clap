@@ -27,7 +27,7 @@ for a, b, n in (
     # 고르는 화면: 시작 설정은 S의 것보다 먼저 읽히는 자리에
     ('boot\\\\grub\\\\grub.cfg', 'boot\\\\grub\\\\x86_64-efi\\\\grub.cfg', None), ('L"EFI\\\\SonogonOS", L"boot", L"boot\\\\grub" };\n    for (int i = 0; i < 4; i++)', 'L"EFI\\\\SonogonOS-E", L"boot", L"boot\\\\grub", L"boot\\\\grub\\\\x86_64-efi" };\n    for (int i = 0; i < 5; i++)', 1),
     ('    swprintf(path, MAX_PATH, L"%lsboot\\\\grub", esp.root);             // 비어', '    swprintf(path, MAX_PATH, L"%lsboot\\\\grub\\\\x86_64-efi", esp.root);\n    RemoveDirectoryW(path);\n    swprintf(path, MAX_PATH, L"%lsboot\\\\grub", esp.root);             // 비어', 1),
-    ('"# SonogonOS";', '"# SonogonOS E";', 1), ('L"2.9.9"', f'L"{VERSION}"', 2),
+    ('"# SonogonOS";', '"# SonogonOS E";', 1), ('L"2.9.10"', f'L"{VERSION}"', 2),
     # 말
     ('SonogonOS.exe가', 'SonogonOS-E.exe가', 1),
     ('약 4.5 GB를 받습니다. 인터넷에 따라 10분에서 1시간쯤', '약 1.9 GB를 받습니다. 인터넷에 따라 5분에서 30분쯤', 1), ('Windows와 SonogonOS 가운데', 'Windows와 SonogonOS E 가운데', 2),
@@ -110,5 +110,5 @@ t = swap(t, 'START RCDATA "../boot/grub-start.cfg"\n', 'START RCDATA "../boot/gr
 t = swap(t, 'START RCDATA', 'SHARE RCDATA "../boot/share.img"\nSTART RCDATA', 1)
 t = swap(swap(t, '"SonogonOS 설치"', '"SonogonOS E 설치"', 1), '"SonogonOS.exe"', '"SonogonOS-E.exe"', 1)
 t = swap(t, '"ProductName", "SonogonOS"', '"ProductName", "SonogonOS E"', 1)
-t = t.replace('2.9.9', VERSION).replace('2,9,9,0', (VERSION.replace('.', ',') + ',0,0,0')[:7])
+t = t.replace('2.9.10', VERSION).replace('2,9,10,0', (VERSION.replace('.', ',') + ',0,0,0')[:7])
 open(p, 'w', encoding='utf-8').write(t)

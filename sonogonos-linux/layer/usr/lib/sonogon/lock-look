@@ -19,7 +19,7 @@ FILE = os.path.expanduser('~/.config/SonogonOS/lockscreen.conf')
 WALL = 'file:///usr/share/wallpapers/SonogonOS/'
 FIRST = {'style': 'wide', 'place': 'left-top', 'size': 1.0, 'color': '#FF5B2E', 'h24': False, 'date': True, 'widgets': ['calendar', 'system', 'music'], 'side': 'right',
          'note': '', 'ddayName': '', 'ddayDate': '', 'dim': 0.0, 'blur': False, 'follow': False,
-         'dark': False, 'hour': '', 'spots': {}}                     # dark: 배경이 밝아서 시계 글자를 어둡게, hour: 시 숫자의 색(비어 있으면 저절로), spots: 직접 끌어다 놓은 자리
+         'dark': False, 'hour': '', 'spots': {}, 'accent': ''}                     # dark: 배경이 밝아서 시계 글자를 어둡게, hour: 시 숫자의 색(비어 있으면 저절로), spots: 직접 끌어다 놓은 자리
 STYLES = [('기본', 'wide'), ('두 줄', 'stack'), ('얇게', 'thin'), ('바늘 시계', 'analog'), ('없음', 'none')]
 PLACES = [('왼쪽 위', 'left-top'), ('가운데 위', 'top'), ('한가운데', 'center'), ('왼쪽 아래', 'left-bottom')]
 SIZES = [('작게', 0.75), ('보통', 1.0), ('크게', 1.3)]
@@ -480,9 +480,10 @@ class LockLook(QWidget):
 
     def reset(self):
         self.later.stop()
-        keep = {k: self.options[k] for k in ('note', 'ddayName', 'ddayDate')}         # 적어 둔 글은 남김
-        self.options = {**FIRST, 'widgets': list(FIRST['widgets']), 'spots': {}, **keep}
-        self.looks.attempt(lambda: set_background('org.kde.image', WALL))
+        keep = {k: self.options[k] for k in ('note', 'ddayName', 'ddayDate', 'accent')}         # 적어 둔 글과 꾸미기에서 고른 색은 남김
+        tint = self.looks.tint() or self.looks.TINTS[0]
+        self.options = {**FIRST, 'widgets': list(FIRST['widgets']), 'spots': {}, **keep, 'color': tint[3]}
+        self.looks.attempt(lambda: set_background('org.kde.image', WALL[:-1] + tint[2] + '/'))
         self.store()
         self.show_values()
 

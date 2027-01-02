@@ -2,6 +2,7 @@
 // 앱 목록, 즐겨찾기, 검색은 KDE의 메뉴들이 함께 쓰는 kicker 모듈에서 받음
 import QtQuick
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import org.kde.kitemmodels as KItemModels
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as Plasma5Support
@@ -110,7 +111,9 @@ PlasmoidItem {
         onClicked: menu.expanded = !wasOpen
         Image {
             anchors.fill: parent
-            source: "file:///usr/share/sonogon/start.svg"
+            // 꾸미기에서 고른 색의 로고. 이름은 customize의 TINTS와 같음
+            readonly property string tint: ({ "#2271d1": "-blue", "#7c52d0": "-purple", "#cf3a7c": "-pink", "#3b7f2c": "-green", "#5f6b76": "-gray" })[Kirigami.Theme.focusColor.toString()] ?? ""
+            source: "file:///usr/share/sonogon/start" + tint + ".svg"
             sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
             fillMode: Image.PreserveAspectFit
             scale: button.pressed ? 0.9 : button.containsMouse ? 1.06 : 1

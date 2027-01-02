@@ -8,7 +8,7 @@ import sys
 import time
 
 from PyQt6.QtCore import QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QIcon, QImageReader, QPixmap
+from PyQt6.QtGui import QColor, QIcon, QImageReader, QPainter, QPixmap
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QColorDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QListWidget,
                              QListWidgetItem, QMessageBox, QPushButton, QSlider, QTabWidget, QVBoxLayout, QWidget)
 
@@ -175,6 +175,82 @@ class Wallpaper(QWidget):
 
 # ---------------------------------------------------------------- 밝은 모드와 어두운 모드
 
+TINTS = [  # 이름, 색, 그림 이름 뒤에 붙는 말(메뉴의 main.qml, 배경화면, 로고), 잠금 화면 시계의 색
+    ('주황', '#E85022', '', '#FF5B2E'), ('파랑', '#2271D1', '-blue', '#4BA3FF'), ('보라', '#7C52D0', '-purple', '#A47DFF'),
+    ('분홍', '#CF3A7C', '-pink', '#FF6FAE'), ('초록', '#3B7F2C', '-green', '#6CCB57'), ('회색', '#5F6B76', '-gray', '#A9B6C2')]
+
+
+def tint():
+    out = subprocess.run(['kreadconfig6', '--file', 'kdeglobals', '--group', 'General', '--key', 'AccentColor'], capture_output=True, text=True).stdout
+    color = QColor(*[int(n) for n in out.split(',')[:3]]).name().upper() if out.count(',') >= 2 else out.strip().upper()
+    return next((t for t in TINTS if t[1] == color), None)
+
+
+def ours(value):
+    """색이 다른 대표 배경 가운데 하나인지"""
+    return value.removeprefix('file://').rstrip('/') in [DEFAULT_WALLPAPER + t[2] for t in TINTS]
+
+
+def set_face(tail):
+    """메뉴의 프로필 그림. 처음 그림(로고)을 그대로 쓰고 있을 때만 같은 색으로 바꾸고, 직접 고른 사진은 건드리지 않음"""
+    faces = {t[2]: f'/usr/share/sonogon/face{t[2]}.png' if t[2] else '/etc/skel/.face' for t in TINTS}
+    account = f'/org/freedesktop/Accounts/User{os.getuid()}'
+    bus = ['busctl', '--system', '--timeout=10']
+    got = subprocess.run([*bus, 'get-property', 'org.freedesktop.Accounts', account, 'org.freedesktop.Accounts.User', 'IconFile'], capture_output=True, text=True).stdout
+    mine = os.path.expanduser('~/.face')
+    try:
+        known = {}
+        for end, face in faces.items():
+            with open(face, 'rb') as f:
+                known[end] = f.read()
+        for path in (got.split('"')[1], mine):
+            if os.path.exists(path):
+                with open(path, 'rb') as f:
+                    if f.read() not in known.values():
+                        return
+        with open(mine, 'wb') as f:                      # /usr/share의 그림을 바로 알려 주면 시스템이 복사하지 않아 예전 그림이 남음
+            f.write(known[tail])
+    except (OSError, IndexError):
+        return
+    subprocess.run([*bus, 'call', 'org.freedesktop.Accounts', account, 'org.freedesktop.Accounts.User', 'SetIconFile', 's', mine], capture_output=True)
+
+
+def set_tint(name, color, tail, clock):
+    """단추, 메뉴, 로고, 잠금 화면의 색. 대표 배경을 쓰고 있으면 배경도 같은 색으로 바꿈 (다른 배경은 그대로 둠)"""
+    # 색을 바꾸면 바탕화면이 한동안 바빠서 대답이 늦으므로 배경부터 바꿈
+    wall = f'file://{DEFAULT_WALLPAPER}{tail}/'
+    now = shell("const d = desktops()[0]; d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']; print(d.wallpaperPlugin == 'org.kde.image' ? d.readConfig('Image') : '-')")
+    if ours(now):
+        set_wallpaper('org.kde.image', 'Image', wall)
+    lock = lock_look()
+    options = lock.load()
+    if options['color'].upper() in [t[3] for t in TINTS]:
+        options['color'] = clock
+    options['accent'] = color if tail else ''
+    lock.save(options)
+    plugin, value = lock.background()
+    if plugin == 'org.kde.image' and ours(value):
+        lock.set_background(plugin, wall)
+    set_face(tail)
+    c = QColor(color)
+    dark = is_dark()                                     # 색을 먼저 적어야 set_mode가 그 색의 구성을 고름
+    subprocess.run(['kwriteconfig6', '--file', 'kdeglobals', '--group', 'General', '--key', 'AccentColor', f'{c.red()},{c.green()},{c.blue()}'], check=True)
+    set_mode(dark)
+    icons = os.path.expanduser('~/.local/share/icons/hicolor/scalable/apps')
+    os.makedirs(icons, exist_ok=True)
+    for icon in ('sonogon', 'sonogon-ai'):
+        mine = f'{icons}/{icon}.svg'
+        if not tail:
+            if os.path.exists(mine):
+                os.remove(mine)
+            continue
+        with open(f'/usr/share/icons/hicolor/scalable/apps/{icon}.svg') as f:
+            text = f.read().replace('#FF5B2E', color).replace('#E85022', color)
+        with open(mine, 'w') as f:
+            f.write(text)
+    subprocess.run(['dbus-send', '--session', '--type=signal', '/KIconLoader', 'org.kde.KIconLoader.iconChanged', 'int32:0'], capture_output=True)
+
+
 def is_dark():
     out = subprocess.run(['kreadconfig6', '--file', 'kdeglobals', '--group', 'General', '--key', 'ColorScheme'], capture_output=True, text=True).stdout
     return 'Dark' in out
@@ -182,7 +258,7 @@ def is_dark():
 
 def set_mode(dark):
     name = 'SonogonOSDark' if dark else 'SonogonOS'
-    subprocess.run(['plasma-apply-colorscheme', name], check=True, capture_output=True)
+    subprocess.run(['plasma-apply-colorscheme', name + (tint() or TINTS[0])[2]], check=True, capture_output=True)
     subprocess.run(['kwriteconfig6', '--file', 'kwinrc', '--group', 'org.kde.kdecoration2', '--key', 'theme', '__aurorae__svg__' + name], check=True)
     subprocess.run(['qdbus6', 'org.kde.KWin', '/KWin', 'org.kde.KWin.reconfigure'], capture_output=True)
 
@@ -200,6 +276,24 @@ class Mode(QWidget):
         self.choice.show_value(is_dark())
         box.addWidget(self.choice)
         box.addWidget(label('창, 메뉴, 작업 표시줄의 색이 함께 바뀝니다. 이미 열려 있던 일부 프로그램은 다시 열어야 바뀝니다.', True))
+        box.addSpacing(10)
+        box.addWidget(label('포인트 색'))
+        self.tints = Choice([(t[0], t) for t in TINTS], lambda t: attempt(lambda: set_tint(*t)))
+        for b, t in zip(self.tints.group.buttons(), TINTS):
+            dot = QPixmap(44, 44)
+            dot.fill(Qt.GlobalColor.transparent)
+            p = QPainter(dot)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(t[1]))
+            p.drawEllipse(2, 2, 40, 40)
+            p.end()
+            b.setIcon(QIcon(dot))
+            b.setIconSize(QSize(22, 22))
+            b.setMinimumHeight(48)
+        self.tints.show_value(tint())
+        box.addWidget(self.tints)
+        box.addWidget(label('단추, 메뉴, 로고, 잠금 화면의 색이 바뀝니다. SonogonOS 대표 배경을 쓰고 있으면 배경도 같은 색이 됩니다.', True))
         box.addStretch()
 
 
@@ -342,7 +436,7 @@ class Window(QWidget):
         box = QVBoxLayout(self)
         tabs = QTabWidget()
         self.mode, self.taskbar, self.widgets = Mode(), Taskbar(), Widgets()
-        for page, icon, name in ((Wallpaper(), 'preferences-desktop-wallpaper', '배경화면'), (self.mode, 'weather-clear-night', '밝은/어두운 모드'),
+        for page, icon, name in ((Wallpaper(), 'preferences-desktop-wallpaper', '배경화면'), (self.mode, 'weather-clear-night', '화면 색'),
                                  (self.taskbar, 'preferences-desktop-taskbar', '작업 표시줄'), (self.widgets, 'preferences-desktop-plasma', '위젯'), (lock_look().LockLook(), 'system-lock-screen', '잠금화면')):
             tabs.addTab(page, QIcon.fromTheme(icon), name)
         tabs.currentChanged.connect(lambda _: (self.taskbar.read(), self.widgets.read()))
@@ -360,10 +454,12 @@ class Window(QWidget):
         def work():
             set_wallpaper('org.kde.image', 'Image', f'file://{DEFAULT_WALLPAPER}/')
             set_mode(False)
+            set_tint(*TINTS[0])
             shell("const p = panels()[0]; if (p) { p.location = 'bottom'; p.floating = true; p.lengthMode = 'fill'; p.alignment = 'center'; p.hiding = 'none'; p.height = 36; }")
             set_opacity('opaque')
         attempt(work)
         self.mode.choice.show_value(False)
+        self.mode.tints.show_value(TINTS[0])
         self.taskbar.read()
 
 

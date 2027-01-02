@@ -11,10 +11,10 @@ import org.kde.plasma.private.sessions
 FocusScope {
     id: full
     property var owner                              // main.qml
-    readonly property color accent: "#E85022"
+    readonly property color accent: Kirigami.Theme.focusColor             // 꾸미기에서 고른 색
     readonly property color ink: Kirigami.Theme.textColor
     readonly property bool light: Kirigami.Theme.backgroundColor.hslLightness > 0.5
-    readonly property color warm: light ? "#C23A10" : "#FF8A68"          // 글자로 쓰는 주황
+    readonly property color warm: light ? Qt.darker(accent, 1.2) : Qt.hsla(Math.max(0, accent.hslHue), accent.hslSaturation, 0.74, 1)          // 글자로 쓰는 색
     readonly property real gap: 16
     function shade(a) { return Qt.alpha(ink, a); }
 
@@ -73,6 +73,7 @@ FocusScope {
         anchors { top: parent.top; right: parent.right; topMargin: -pad; rightMargin: -pad }
         width: 210; height: 210
         property color tint: full.accent
+        onTintChanged: requestPaint()
         onPaint: {
             const c = getContext("2d"), r = 18;
             c.reset();
@@ -130,7 +131,7 @@ FocusScope {
             Kirigami.ShadowedImage {
                 implicitWidth: 48; implicitHeight: 48
                 radius: 24
-                source: user.faceIconUrl
+                source: user.faceIconUrl + "#" + full.accent          // 색을 바꾸면 그림도 다시 읽음
                 fillMode: Image.PreserveAspectCrop
                 sourceSize: Qt.size(96, 96)
                 color: full.shade(0.1)

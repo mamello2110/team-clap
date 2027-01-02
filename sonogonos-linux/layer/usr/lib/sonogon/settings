@@ -26,7 +26,7 @@ QLabel#soft { color: palette(placeholder-text); }
 QFrame#card { background: palette(base); border: 1px solid palette(midlight); border-radius: 14px; }
 QListWidget#side { background: transparent; border: 0; outline: 0; font-size: 15px; }
 QListWidget#side::item { min-height: 42px; border-radius: 10px; padding-left: 8px; margin: 2px 0; }
-QListWidget#side::item:selected { background: #E85022; color: white; }
+QListWidget#side::item:selected { background: rgb(@TINT@); color: white; }
 QListWidget#names { background: transparent; border: 0; outline: 0; }
 QListWidget#names::item { min-height: 40px; border-radius: 8px; }
 '''
@@ -596,7 +596,7 @@ class Window(QWidget):
     def __init__(self, first):
         super().__init__()
         self.setWindowTitle('설정')
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(STYLE.replace('@TINT@', subprocess.run(['kreadconfig6', '--file', 'kdeglobals', '--group', 'General', '--key', 'AccentColor', '--default', '232,80,34'], capture_output=True, text=True).stdout.strip()))
         self.resize(1040, 720)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(14, 14, 0, 14)

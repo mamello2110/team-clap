@@ -81,6 +81,7 @@ Item {
     Timer { interval: 30000; running: ui.open && !ui.waiting; repeat: true; onTriggered: if (!box.text.length) ui.hide() }
 
     readonly property real edge: Math.round(44 * unit)
+    readonly property color point: face.item?.point ?? "#FF5B2E"                                // 꾸미기에서 고른 색
     readonly property real dim: face.item?.options.dim ?? 0                                  // 고른 만큼 배경을 어둡게, 흐리게
     readonly property bool soft: face.item?.options.blur ?? false
 
@@ -188,7 +189,7 @@ Item {
         Text {
             Layout.fillWidth: true
             text: ui.now.getHours() < 5 ? "늦은 밤이에요" : ui.now.getHours() < 12 ? "좋은 아침이에요" : ui.now.getHours() < 18 ? "좋은 오후예요" : "좋은 저녁이에요"
-            color: ui.light ? "#C23A10" : "#FF8A68"
+            color: face.item?.tone.accent ?? (ui.light ? "#C23A10" : "#FF8A68")
             font.pixelSize: 16
             font.weight: Font.Medium
         }
@@ -215,7 +216,7 @@ Item {
             placeholderTextColor: ui.light ? "#5c5c5c" : "#b8b8b8"
             readonly property bool dots: echoMode === TextInput.Password
             color: dots ? "transparent" : ui.ink          // 가린 암호는 아래의 점으로 직접 그림
-            selectionColor: dots ? "transparent" : "#E85022"
+            selectionColor: dots ? "transparent" : ui.point
             selectedTextColor: color
             onTextChanged: {
                 while (marks.count > length) marks.remove(marks.count - 1);
@@ -223,7 +224,7 @@ Item {
             }
             ListModel { id: marks }
             cursorDelegate: Rectangle {
-                width: 2; color: "#FF5B2E"
+                width: 2; color: ui.point
                 visible: box.activeFocus && !box.dots && blink.on
             }
             Timer { id: blink; property bool on: true; interval: 530; running: box.activeFocus; repeat: true; onTriggered: on = !on }
@@ -236,14 +237,14 @@ Item {
                 radius: height / 2
                 color: ui.light ? "#ececec" : "#2e2e2e"
                 border.width: box.activeFocus ? 2 : 0
-                border.color: "#FF5B2E"
+                border.color: ui.point
                 Rectangle {                          // 글자를 넣을 때마다 테두리가 번지듯 퍼짐
                     id: ripple
                     anchors.centerIn: parent
                     width: parent.width; height: parent.height
                     radius: height / 2
                     color: "transparent"
-                    border { width: 2; color: "#FF5B2E" }
+                    border { width: 2; color: ui.point }
                     opacity: 0
                     ParallelAnimation {
                         id: glow
@@ -273,7 +274,7 @@ Item {
                             color: ui.ink
                             transform: Translate { id: hop }
                             NumberAnimation on scale { from: 0; to: 1; duration: ui.ms(260); easing.type: Easing.OutBack; easing.overshoot: 3 }
-                            ColorAnimation on color { from: "#FF5B2E"; to: ui.ink; duration: ui.ms(420) }
+                            ColorAnimation on color { from: ui.point; to: ui.ink; duration: ui.ms(420) }
                             SequentialAnimation {
                                 running: ui.waiting && ui.ms(1) > 0
                                 loops: Animation.Infinite
@@ -286,7 +287,7 @@ Item {
                         }
                     }
                 }
-                Rectangle { x: line.x + line.width + 5; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 20; color: "#FF5B2E"; visible: box.activeFocus && blink.on }
+                Rectangle { x: line.x + line.width + 5; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 20; color: ui.point; visible: box.activeFocus && blink.on }
             }
             component Small: Basic.AbstractButton {
                 property string glyph
@@ -308,7 +309,7 @@ Item {
             Small {
                 id: go
                 anchors { right: parent.right; rightMargin: 6 }
-                fill: "#FF5B2E"
+                fill: ui.point
                 glyph: "go-next"
                 Accessible.name: "로그인"
                 focusPolicy: Qt.TabFocus

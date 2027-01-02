@@ -30,7 +30,7 @@ Column {
         Rectangle {
             anchors.bottom: parent.bottom
             width: parent.width; height: 5; radius: 3; color: all.tone.track
-            Rectangle { width: parent.width * Math.max(0, Math.min(1, value / 100)); height: 5; radius: 3; color: "#FF5B2E"; Behavior on width { NumberAnimation { duration: 300 } } }
+            Rectangle { width: parent.width * Math.max(0, Math.min(1, value / 100)); height: 5; radius: 3; color: all.tone.point ?? "#FF5B2E"; Behavior on width { NumberAnimation { duration: 300 } } }
         }
     }
     Bar { name: "CPU"; value: cpu.value ?? 0 }

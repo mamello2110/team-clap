@@ -1,4 +1,4 @@
 {
- "info": "{\n \"number\": 20909,\n \"version\": \"2.9.9\",\n \"date\": \"2027-01-02\",\n \"notes\": [\n  \"한국 배경화면 6개를 넣었습니다: 기와, 달항아리, 서울의 밤, 지붕 곡선, 고려청자, 일월오봉도.\",\n  \"설정의 '꾸미기'에서 고를 수 있습니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-2.9.9.squashfs\",\n \"size\": 48218112,\n \"sha256\": \"8ad871561c3c8c59b2e4c2016573dfced9ce08198c162da6ba03570b1be1e9c3\"\n}",
- "signature": "bUIzj46eX7+LDkllmjFq3+BDZlW5RCjBqDQydm/v2cIkvuDuEUsn5wSOUF9RU3xgSsFk9ReTN9ttwxjY8hjSCQ=="
+ "info": "{\n \"number\": 20910,\n \"version\": \"2.9.10\",\n \"date\": \"2027-01-02\",\n \"notes\": [\n  \"색을 고를 수 있습니다: 주황, 파랑, 보라, 분홍, 초록, 회색. 단추, 메뉴, 로고, 잠금 화면, 대표 배경이 함께 바뀝니다.\",\n  \"설정의 '꾸미기 → 화면 색'에서 고를 수 있습니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-2.9.10.squashfs\",\n \"size\": 48627712,\n \"sha256\": \"d6739f065e8345c09cad51890c3ae49873c3b5880c91e5a9abaa153d50a158f3\"\n}",
+ "signature": "1TbwOT4h2hO3cUIzWH9SX20OofS8RC2d/fw8m/zri25ueqF3otS4d1lGZrdjYGEaW5iYsIdOr9qvYpEbygiNAw=="
 }

@@ -26,7 +26,7 @@ Column {
                 readonly property int day: index - month.blank + 1
                 readonly property bool now: day === month.today.getDate()
                 width: month.cell; height: 28
-                Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; color: "#E85022"; visible: parent.now }
+                Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; color: month.tone.point ?? "#E85022"; visible: parent.now }
                 Text { anchors.centerIn: parent; text: parent.day > 0 ? parent.day : ""; color: parent.now ? "#fff" : parent.index % 7 ? month.tone.ink : month.tone.accent; font.pixelSize: 14; font.weight: parent.now ? Font.Bold : Font.Normal }
             }
         }

@@ -36,7 +36,7 @@ Q = 'usr/share/sonogon/lock/Sonogon'                     # 잠금 화면의 시�
 edit(Q + 'Face.qml', ('import org.kde.kirigami as Kirigami\n', ''), ('                Kirigami.Theme.inherit: false                 // 음악과 배터리는 KDE의 부품이라 테마 색을 씀\n', ''),
      ('                Kirigami.Theme.colorSet: face.light ? Kirigami.Theme.Window : Kirigami.Theme.Complementary\n', ''), ('                Kirigami.Theme.textColor: face.tone.ink\n', ''),
      ('    SystemPalette { id: palette }\n', ''), ('palette.window.hslLightness > 0.5', 'host.light'),
-     ('ink: "#1a1a1a", soft: "#5c5c5c", accent: "#C23A10", track: "#d8d8d8"', 'ink: "#16211F", soft: "#51635D", accent: "#0B7D5C", track: "#D3DCD8"'), ('box: "#d91a1a1a"', 'box: "#d91A2522"'), ('#FF8A68', '#5FD9B5'),
+     ('ink: "#1a1a1a", soft: "#5c5c5c", accent: options.accent', 'ink: "#16211F", soft: "#51635D", accent: options.accent'), ('"#C23A10"', '"#0B7D5C"'), ('"#d8d8d8"', '"#D3DCD8"'), ('box: "#d91a1a1a"', 'box: "#d91A2522"'), ('#FF8A68', '#5FD9B5'),
      ('"#3a3a3a"', '"#33413C"'), ('#FF5B2E', '#12A67C'), ('"#1a1a1a" : "#fff"', '"#0C5943" : "#fff"'))
 edit(Q + 'Calendar.qml', ('#E85022', '#0F9A72'), ('#FF8A68', '#5FD9B5'))
 edit('usr/local/share/applications/google-chrome.desktop', ('Icon=google-chrome', 'Icon=web-browser'))       # 크롬이 설치되기 전에도 그림이 보이게
@@ -104,9 +104,9 @@ for f, more in (('update', ''), ('reset', ''), ('market', ', False')):
     open(root + L + f, 'w', encoding='utf-8').write(text)
 edit('usr/share/sonogon/market/Main.qml', *((a, b) for a, b in (
     ('width: 1080; height: 720', 'width: Math.min(1080, Screen.desktopAvailableWidth - 40); height: Math.min(720, Screen.desktopAvailableHeight - 60)'),
-    ('color: "#1B1B1B" } GradientStop { position: 1; color: "#3A1C13"', 'color: "#15211E" } GradientStop { position: 1; color: "#123A2E"'),
-    ('"#C9400F" : area.hovered ? "#F05E30"', '"#0B7D5C" : area.hovered ? "#19B98B"'), ('text: "S"; color: win.side', 'text: "E"; color: win.side'), ('point: "#E85022"', 'point: "#12A67C"'),
+    
+    ('text: "S"; color: win.side', 'text: "E"; color: win.side'), 
     ('"#121212" : "#F6F5F3"', '"#141D1B" : "#F4F7F6"'), ('"#191919"', '"#18221F"'), ('"#1E1E1E"', '"#1F2A27"'), ('"#292929" : "#F0EDEA"', '"#29403A" : "#EAF5F1"'),
-    ('"#2C2C2C" : "#E6E2DE"', '"#33413C" : "#D9E3DF"'), ('"#FF8258" : "#C43D12"', '"#5FD0AB" : "#0B7D5C"'), ('글자로 쓰는 주황', '글자로 쓰는 민트'),
-    ('[[300, "#5A2A1A"], [215, "#A83C1C"], [130, "#FF5B2E"]]', '[[300, "#14513F"], [215, "#0F7A5A"], [130, "#12A67C"]]'), ('color: "#FF8258"; font', 'color: "#8FDCC0"; font'))))
+    ('"#2C2C2C" : "#E6E2DE"', '"#33413C" : "#D9E3DF"'), 
+    )))
 P

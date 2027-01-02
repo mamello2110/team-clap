@@ -21,8 +21,8 @@ ApplicationWindow {
     readonly property color ink: dark ? "#F5F5F5" : "#171717"
     readonly property color soft: dark ? "#A5A5A5" : "#666666"
     readonly property color line: dark ? "#2C2C2C" : "#E6E2DE"
-    readonly property color point: "#E85022"
-    readonly property color tone: dark ? "#FF8258" : "#C43D12"         // 글자로 쓰는 주황
+    readonly property color point: pointColor                  // 꾸미기에서 고른 색
+    readonly property color tone: dark ? Qt.hsla(Math.max(0, point.hslHue), point.hslSaturation, 0.72, 1) : Qt.darker(point, 1.2)         // 글자로 쓰는 색
 
     property string page: "home"       // home, kind, search, mine, detail
     property string section: ""        // kind일 때의 분류
@@ -96,7 +96,7 @@ ApplicationWindow {
         implicitWidth: caption.implicitWidth + 32
         implicitHeight: 34
         radius: height / 2
-        color: strong ? (tap.pressed ? "#C9400F" : area.hovered ? "#F05E30" : win.point) : (area.hovered ? win.line : win.hover)
+        color: strong ? (tap.pressed ? Qt.darker(win.point, 1.15) : area.hovered ? Qt.lighter(win.point, 1.08) : win.point) : (area.hovered ? win.line : win.hover)
         scale: tap.pressed ? 0.95 : 1
         activeFocusOnTab: true
         border { width: activeFocus ? 2 : 0; color: win.ink }
@@ -335,10 +335,10 @@ ApplicationWindow {
                         readonly property var app: apps.length ? apps[at % apps.length] : null
                         visible: app !== null
                         clip: true
-                        gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#1B1B1B" } GradientStop { position: 1; color: "#3A1C13" } }
+                        gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#1B1B1B" } GradientStop { position: 1; color: Qt.darker(win.point, 4) } }
                         // 배경화면의 둥근 무늬
                         Repeater {
-                            model: [[300, "#5A2A1A"], [215, "#A83C1C"], [130, "#FF5B2E"]]
+                            model: [[300, Qt.darker(win.point, 2.6)], [215, Qt.darker(win.point, 1.45)], [130, Qt.lighter(win.point, 1.1)]]
                             Rectangle { required property var modelData; width: modelData[0] * 2; height: width; radius: width / 2; color: modelData[1]; x: stand.width - width / 2; y: stand.height - height / 2 }
                         }
                         Timer { interval: 6000; repeat: true; running: home.visible && !still.hovered && win.active && stand.apps.length > 1; onTriggered: swap.restart() }
@@ -354,7 +354,7 @@ ApplicationWindow {
                             ColumnLayout {
                                 anchors { left: parent.left; leftMargin: 32; right: mark.left; rightMargin: 24; verticalCenter: parent.verticalCenter }
                                 spacing: 6
-                                Label { text: "오늘의 추천"; color: "#FF8258"; font { pixelSize: 13; bold: true } }
+                                Label { text: "오늘의 추천"; color: Qt.hsla(Math.max(0, win.point.hslHue), win.point.hslSaturation, 0.72, 1); font { pixelSize: 13; bold: true } }
                                 Label { text: stand.app ? stand.app.name : ""; color: "#fff"; font { pixelSize: 28; bold: true } Layout.fillWidth: true; elide: Text.ElideRight }
                                 Label { text: stand.app ? stand.app.summary : ""; color: "#D6D0CC"; font.pixelSize: 15; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
                                 Push { Layout.topMargin: 8; text: "자세히 보기"; strong: true; onClicked: win.look(stand.app.id) }

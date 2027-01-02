@@ -16,22 +16,23 @@ Item {
     // 상자 색은 화면 색(밝은 모드, 어두운 모드)을 따라감. 암호 칸도 같은 색을 씀
     SystemPalette { id: palette }
     readonly property bool light: palette.window.hslLightness > 0.5
-    readonly property var tone: light ? { box: "#ebffffff", ink: "#1a1a1a", soft: "#5c5c5c", accent: "#C23A10", track: "#d8d8d8", line: "#33000000" }
-                                      : { box: "#d91a1a1a", ink: "#ffffff", soft: "#b4b4b4", accent: "#FF8A68", track: "#3a3a3a", line: "#40ffffff" }
+    readonly property var tone: light ? { point: String(point), box: "#ebffffff", ink: "#1a1a1a", soft: "#5c5c5c", accent: options.accent ? String(Qt.darker(options.accent, 1.2)) : "#C23A10", track: "#d8d8d8", line: "#33000000" }
+                                      : { point: String(point), box: "#d91a1a1a", ink: "#ffffff", soft: "#b4b4b4", accent: options.accent ? String(Qt.hsla(Math.max(0, Qt.color(options.accent).hslHue), Qt.color(options.accent).hslSaturation, 0.74, 1)) : "#FF8A68", track: "#3a3a3a", line: "#40ffffff" }
+    readonly property color point: options.accent ? Qt.lighter(options.accent, 1.1) : "#FF5B2E"          // 꾸미기에서 고른 색
     readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
     property date now: new Date()
 
     readonly property var parts: ({ calendar: "SonogonCalendar.qml", system: "SonogonSystem.qml", music: "SonogonMusic.qml", note: "SonogonNote.qml", dday: "SonogonDday.qml" })
 
     function read(text) {
-        const first = { style: "wide", place: "left-top", size: 1, color: "#FF5B2E", h24: false, date: true, widgets: ["calendar", "system", "music"], side: "right", note: "", ddayName: "", ddayDate: "", dim: 0, blur: false, dark: false, hour: "", spots: {} };
+        const first = { style: "wide", place: "left-top", size: 1, color: "#FF5B2E", h24: false, date: true, widgets: ["calendar", "system", "music"], side: "right", note: "", ddayName: "", ddayDate: "", dim: 0, blur: false, dark: false, hour: "", spots: {}, accent: "" };
         let got = {};
         try { got = JSON.parse(text) || {}; } catch (e) { }
         const good = {
             style: v => ["wide", "stack", "thin", "analog", "none"].includes(v), place: v => ["left-top", "top", "center", "left-bottom"].includes(v),
             size: v => v >= 0.5 && v <= 1.6, color: v => /^#[0-9a-fA-F]{6}$/.test(v), h24: v => typeof v === "boolean", date: v => typeof v === "boolean",
             widgets: v => Array.isArray(v), side: v => v === "left" || v === "right", note: v => typeof v === "string", ddayName: v => typeof v === "string", ddayDate: v => typeof v === "string",
-            dim: v => v >= 0 && v <= 0.8, blur: v => typeof v === "boolean", dark: v => typeof v === "boolean", hour: v => v === "" || /^#[0-9a-fA-F]{6}$/.test(v), spots: v => v && typeof v === "object" };
+            dim: v => v >= 0 && v <= 0.8, blur: v => typeof v === "boolean", dark: v => typeof v === "boolean", hour: v => v === "" || /^#[0-9a-fA-F]{6}$/.test(v), spots: v => v && typeof v === "object", accent: v => v === "" || /^#[0-9a-fA-F]{6}$/.test(v) };
         for (const k in first) if (k in got && good[k](got[k])) first[k] = got[k];
         first.widgets = first.widgets.filter((w, i, all) => face.parts[w] && all.indexOf(w) === i);
         const spots = {};                            // 직접 옮긴 자리: 남는 폭과 높이에서의 비율이라 화면 크기가 달라도 밖으로 나가지 않음
@@ -116,9 +117,9 @@ Item {
             held = false;
         }
         onCanceled: held = false
-        Rectangle { anchors { fill: parent; margins: -6 } color: "transparent"; radius: 18; border { width: 4; color: "#FF5B2E" } visible: grip.held || grip.containsMouse }
-        Rectangle { parent: face; z: 8; visible: grip.held && Math.abs(grip.heldX - (face.width - grip.wide) / 2) < 1; x: face.width / 2 - 1; width: 3; height: face.height; color: "#FF5B2E" }
-        Rectangle { parent: face; z: 8; visible: grip.held && Math.abs(grip.heldY - (face.height - grip.high) / 2) < 1; y: face.height / 2 - 1; width: face.width; height: 3; color: "#FF5B2E" }
+        Rectangle { anchors { fill: parent; margins: -6 } color: "transparent"; radius: 18; border { width: 4; color: face.point } visible: grip.held || grip.containsMouse }
+        Rectangle { parent: face; z: 8; visible: grip.held && Math.abs(grip.heldX - (face.width - grip.wide) / 2) < 1; x: face.width / 2 - 1; width: 3; height: face.height; color: face.point }
+        Rectangle { parent: face; z: 8; visible: grip.held && Math.abs(grip.heldY - (face.height - grip.high) / 2) < 1; y: face.height / 2 - 1; width: face.width; height: 3; color: face.point }
     }
 
     // ---------------------------------------------------------------- 시계
