@@ -1,4 +1,4 @@
 {
- "info": "{\n \"number\": 20908,\n \"version\": \"2.9.8\",\n \"date\": \"2027-01-01\",\n \"notes\": [\n  \"다시 시작을 눌러도 '다시 시작하는 중입니다'에서 넘어가지 않던 문제를 고쳤습니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-2.9.8.squashfs\",\n \"size\": 46448640,\n \"sha256\": \"cbbea6f6d506c7311cb36666f1b099703dee8f8673ea4d7d544a46182e527c04\"\n}",
- "signature": "uT820xIEz8shWTBdAf3dWBbdNmd+FBc5FR7XhsRtONppCQJWnIsXd7msIPOn9Zh9WfcFazYETxbzelxGVbRECg=="
+ "info": "{\n \"number\": 20909,\n \"version\": \"2.9.9\",\n \"date\": \"2027-01-02\",\n \"notes\": [\n  \"한국 배경화면 6개를 넣었습니다: 기와, 달항아리, 서울의 밤, 지붕 곡선, 고려청자, 일월오봉도.\",\n  \"설정의 '꾸미기'에서 고를 수 있습니다.\"\n ],\n \"boot\": 1,\n \"file\": \"sonogon-2.9.9.squashfs\",\n \"size\": 48218112,\n \"sha256\": \"8ad871561c3c8c59b2e4c2016573dfced9ce08198c162da6ba03570b1be1e9c3\"\n}",
+ "signature": "bUIzj46eX7+LDkllmjFq3+BDZlW5RCjBqDQydm/v2cIkvuDuEUsn5wSOUF9RU3xgSsFk9ReTN9ttwxjY8hjSCQ=="
 }
